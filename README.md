@@ -41,6 +41,7 @@ Every script has a `pnpm` alias that takes the same args.
 | Script | pnpm | What it does |
 | --- | --- | --- |
 | `./discover.sh [repo] [--deep]` | `pnpm discover` | turn the repo's memory and PRDs into task candidates (with `--deep`, also its README, code and other docs) |
+| `./prd.sh <repo> [topic]` | `pnpm prd` | draft a PRD in `docs/prd/` with you, then open a PR |
 | `./plan.sh [repo]` | `pnpm plan` | break tasks down, number them, assign stacks |
 | `./overnight.sh [repo] [flags]` | `pnpm overnight` | the unattended run |
 | `./nightlight.sh [repo] [--deep] [flags]` | `pnpm nightlight` | discover, plan and overnight chained, with a `[y/N]` before overnight |
@@ -51,11 +52,11 @@ Every script has a `pnpm` alias that takes the same args.
 | `bash test/run.sh` | `pnpm test` | the test suite (bash, a `gh` stub, no network; CI runs it on every PR) |
 
 - **Repo argument:** a bare name resolves against `PROJECT_REPOS_DIR`, and a full path also works. With no repo, `discover`, `plan`, `overnight` and `nightlight` cover every repo there with work to do.
-- **Latest rules:** `discover`, `plan`, `overnight`, `migrate` and `tidy` pull nightlight first.
-- **Interactive scripts:** `discover`, `plan`, `migrate` and `tidy` open a normal session with the skill already typed in, and write nothing until you approve.
+- **Latest rules:** `prd`, `discover`, `plan`, `overnight`, `migrate` and `tidy` pull nightlight first.
+- **Interactive scripts:** `prd`, `discover`, `plan`, `migrate` and `tidy` open a normal session with the skill already typed in, and write nothing until you approve.
 
 ```bash
-/write-prd                  # optional, in a session: draft a PRD in docs/prd/
+./prd.sh some-repo lead map # optional: draft a PRD in docs/prd/
 ./discover.sh some-repo     # optional: collect task candidates
 ./plan.sh some-repo         # break down anything new or vague
 ./overnight.sh some-repo    # the unattended run
@@ -88,7 +89,7 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 
 | Skill | Script | What it does |
 | --- | --- | --- |
-| `/write-prd` | none | drafts a PRD in `docs/prd/` with you and opens a PR for it |
+| `/write-prd [repo] <topic>` | `prd.sh` | drafts a PRD in `docs/prd/` with you and opens a PR for it |
 | `/discover-tasks [--deep]` | `discover.sh` | proposes task candidates |
 | `/plan-tasks` | `plan.sh` | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/migrate-tasks --to github\|linear` | `migrate.sh` | moves `TASKS.md` into issues, or adopts existing ones |
