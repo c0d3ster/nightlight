@@ -19,7 +19,6 @@ DEEP_FLAG=""
 for arg in "$@"; do
   case "$arg" in
     --deep) DEEP_FLAG=" --deep" ;;
-    --scan) echo "note: --scan is now --deep"; DEEP_FLAG=" --deep" ;;
     --*) echo "unknown flag: $arg"; exit 1 ;;
     *) REPO="$arg" ;;
   esac
