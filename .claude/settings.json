@@ -2,13 +2,6 @@
   "permissions": {
     "allow": [
       "Edit",
-      "Bash(bash lib/stack-notes.sh:*)",
-      "Bash(bash */lib/stack-notes.sh:*)",
-      "Bash(bash */lib/ensure-labels.sh:*)",
-      "Bash(bash */lib/github.sh slug:*)",
-      "Bash(bash */lib/merge-pr.sh * chore/tasks-discover-*)",
-      "Bash(bash */lib/merge-pr.sh * chore/tasks-plan-*)",
-      "Bash(bash */lib/merge-pr.sh * chore/tasks-migrate-*)",
       "Bash(gh api *repos/*/issues*)",
       "Bash(gh api *repos/*/pulls*)",
       "Bash(gh api *repos/*/labels*)",

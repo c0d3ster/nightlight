@@ -16,6 +16,7 @@ cd "$(dirname "$0")"
 git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
 
 set -a; source .env; set +a
+source lib/settings.sh
 : "${PROJECT_REPOS_DIR:?PROJECT_REPOS_DIR not set in .env}"
 command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
 command -v gh >/dev/null || { echo "gh is required for tidy"; exit 1; }
@@ -43,4 +44,4 @@ if [[ -z "$LABELS" ]]; then
   [[ "$source_name" == "github" ]] && LABELS="--labels" || LABELS="--no-labels"
 fi
 
-MSYS_NO_PATHCONV=1 claude "/tidy-issues $LABELS" --add-dir "$REPO"
+MSYS_NO_PATHCONV=1 claude "/tidy-issues $LABELS" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"

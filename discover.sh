@@ -12,6 +12,7 @@ cd "$(dirname "$0")"
 git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
 
 set -a; source .env; set +a
+source lib/settings.sh
 : "${PROJECT_REPOS_DIR:?PROJECT_REPOS_DIR not set in .env}"
 
 REPO=""
@@ -36,7 +37,7 @@ if [[ -n "$REPO" ]]; then
   # the casing Claude Code's directory-trust store uses elsewhere, so trust
   # never "sticks" and every subrepo re-prompts on every run.
   REPO="$(cd "$REPO" && pwd -W)"
-  MSYS_NO_PATHCONV=1 claude "/discover-tasks$DEEP_FLAG" --add-dir "$REPO"
+  MSYS_NO_PATHCONV=1 claude "/discover-tasks$DEEP_FLAG" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
 else
   # No repo given and no filter exists for discover, so every repo under
   # PROJECT_REPOS_DIR is in scope -- attach the whole folder as one --add-dir
@@ -44,5 +45,5 @@ else
   # nothing gets excluded). The /discover-tasks skill enumerates the repo
   # subdirectories itself once it's running.
   PROJECT_REPOS_DIR="$(cd "$PROJECT_REPOS_DIR" && pwd -W)"
-  MSYS_NO_PATHCONV=1 claude "/discover-tasks$DEEP_FLAG" --add-dir "$PROJECT_REPOS_DIR"
+  MSYS_NO_PATHCONV=1 claude "/discover-tasks$DEEP_FLAG" --settings "$(nl_settings "$PROJECT_REPOS_DIR")" --add-dir "$PROJECT_REPOS_DIR"
 fi

@@ -9,6 +9,7 @@ cd "$(dirname "$0")"
 git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
 
 set -a; source .env; set +a
+source lib/settings.sh
 : "${PROJECT_REPOS_DIR:?PROJECT_REPOS_DIR not set in .env}"
 command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
 source lib/task-source.sh
@@ -27,7 +28,7 @@ if [[ -n "$REPO" ]]; then
   # the casing Claude Code's directory-trust store uses elsewhere, so trust
   # never "sticks" and every subrepo re-prompts on every run.
   REPO="$(cd "$REPO" && pwd -W)"
-  MSYS_NO_PATHCONV=1 claude "/plan-tasks" --add-dir "$REPO"
+  MSYS_NO_PATHCONV=1 claude "/plan-tasks" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
 else
   # No repo given: only attach repos that actually have unplanned work -- a
   # TASKS.md with at least one unchecked item -- same gate overnight.sh's
@@ -49,5 +50,5 @@ else
     [[ $ERRORED -eq 0 ]] || { echo "error: task source failed for $ERRORED repo(s); no repos could be checked"; exit 1; }
     echo "no repos under PROJECT_REPOS_DIR have open tasks"; exit 0
   fi
-  MSYS_NO_PATHCONV=1 claude "/plan-tasks" "${ADD_DIRS[@]}"
+  MSYS_NO_PATHCONV=1 claude "/plan-tasks" --settings "$(nl_settings "${ADD_DIRS[@]}")" "${ADD_DIRS[@]}"
 fi

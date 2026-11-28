@@ -44,6 +44,8 @@ set -a; source .env; set +a
 : "${PROJECT_REPOS_DIR:?PROJECT_REPOS_DIR not set in .env}"
 command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
 source lib/task-source.sh
+source lib/settings.sh
+NL="$(pwd -P)"
 
 REPO=""
 STOP_AFTER=""
@@ -686,7 +688,7 @@ $(gh_prompt_prs)
 
 Treat the TASK_RESULT lines above as a starting point, not ground truth -- a task session can misreport, so confirm each PR/branch's actual state with git and the commands above before writing anything. Then follow the \"TASKS.md maintenance\" rules in CLAUDE.md exactly: check off or annotate each attempted task (NEEDS HUMAN / blocked as reported, with the note given), archive completed tasks to a new docs/tasks-archive/<date>.md, update tasksCompleted/tasksBlocked in docs/nightlight-meta.json, and open the housekeeping PR targeting main with $(gh_prompt_pr_create "overnight/<YYYY-MM-DD>/r$run-housekeeping" main).
 
-Before opening that PR, also run the stack-notes sweep, one deterministic script: bash lib/stack-notes.sh <target-repo-path>$keep_args (run it from this repo, nightlight; the target repo is the --add-dir). It deletes merged stack branches locally and on origin and git rms each finished stack's docs/stack-notes/<stack>.md, staged but not committed, so include those removals in the housekeeping commit and list them in the PR body. It reads TASKS.md itself for stacks with open tasks. Do not re-implement or second-guess its checks; report what it prints.
+Before opening that PR, also run the stack-notes sweep, one deterministic script: bash $NL/lib/stack-notes.sh <target-repo-path>$keep_args (the target repo is the --add-dir). It deletes merged stack branches locally and on origin and git rms each finished stack's docs/stack-notes/<stack>.md, staged but not committed, so include those removals in the housekeeping commit and list them in the PR body. It reads TASKS.md itself for stacks with open tasks. Do not re-implement or second-guess its checks; report what it prints.
 
 Also check every [/] (NEEDS HUMAN) line already in TASKS.md, not just ones reported this run -- per CLAUDE.md, check each one's PR merge state and archive+remove any that have since merged.
 
@@ -746,7 +748,7 @@ Also flag, never silently resolve, any open issue carrying contradictory labels 
 
 Counters: whenever you close an issue because its overnight/* task PR merged (the per-task PR-merged case and the sweep above, not the pr=none case), also add the $overnight_label label in the same step (the closing PATCH above). stats.sh counts completions from that label, so do NOT touch docs/nightlight-meta.json or write any counter.
 
-Stack notes live in the tracker, one tracking issue per stack titled \"stack-notes: <stack>\" (label $stack_notes_label), not in a file. After all the closes above, run the stack-notes sweep, one deterministic script: bash lib/stack-notes.sh <target-repo-path> --remote ${notes_dir:-<notes-dir>}$keep_args (run it from this repo, nightlight; the target repo is the --add-dir), adding one more --keep <name> for every stack that still has an open issue labeled nl:stack:<name>. It deletes merged stack branches locally and on origin and prints \"finished <stack>\" for each finished stack. For each finished stack, retitle its tracking issue: find it with \`gh api 'repos/$r/issues?state=all&labels=$stack_notes_label&per_page=100' --jq '.[] | {number, title}'\` and run \`gh api -X PATCH repos/$r/issues/<number> -f title='[done] stack-notes: <stack>'\` (skip one already prefixed [done]). Do not re-implement or second-guess the sweep's checks; report what it prints in your final message.
+Stack notes live in the tracker, one tracking issue per stack titled \"stack-notes: <stack>\" (label $stack_notes_label), not in a file. After all the closes above, run the stack-notes sweep, one deterministic script: bash $NL/lib/stack-notes.sh <target-repo-path> --remote ${notes_dir:-<notes-dir>}$keep_args (the target repo is the --add-dir), adding one more --keep <name> for every stack that still has an open issue labeled nl:stack:<name>. It deletes merged stack branches locally and on origin and prints \"finished <stack>\" for each finished stack. For each finished stack, retitle its tracking issue: find it with \`gh api 'repos/$r/issues?state=all&labels=$stack_notes_label&per_page=100' --jq '.[] | {number, title}'\` and run \`gh api -X PATCH repos/$r/issues/<number> -f title='[done] stack-notes: <stack>'\` (skip one already prefixed [done]). Do not re-implement or second-guess the sweep's checks; report what it prints in your final message.
 
 Abnormal run: a normal run commits nothing and opens NO PR; the tracker writes above and the branch deletions are the whole job. The one abnormal case is a \"removed-legacy <stack>\" line from the sweep, a docs/stack-notes/<stack>.md file left from before notes moved to the tracker, already staged with git rm. Only then create overnight/<YYYY-MM-DD>/r$run-housekeeping from main, commit the staged removals, and open a PR chore: session housekeeping <date> targeting main, listing the removed files in the body. Otherwise create no branch, no commit and no PR. Open that PR with $(gh_prompt_pr_create "overnight/<YYYY-MM-DD>/r$run-housekeeping" main). Anything else odd (a failed gh call, a flagged label conflict) goes in your final message and the issue comments, not a PR.
 
@@ -810,7 +812,7 @@ Also flag, never silently resolve, any open issue carrying contradictory labels 
 
 Counters: whenever you move an issue to Done (or, with no Done status configured, close it out by this rule) because its overnight/* task PR merged (the per-task PR-merged case and the sweep above, not the pr=none case), also add the $overnight_label label in the same save_issue call (create it with create_issue_label if list_issue_labels shows the team lacks it). stats.sh counts completions from that label, so do NOT touch docs/nightlight-meta.json or write any counter.
 
-Stack notes live in the tracker, one Linear document per stack titled \"stack-notes: <stack>\" (in the stack's Project, or on the team when it has none), not in a file. After all the Done moves above, run the stack-notes sweep, one deterministic script: bash lib/stack-notes.sh <target-repo-path> --remote ${notes_dir:-<notes-dir>}$keep_args (run it from this repo, nightlight; the target repo is the --add-dir), adding one more --keep <name> for every stack that still has an open issue labeled nl:stack:<name>. It deletes merged stack branches locally and on origin and prints \"finished <stack>\" for each finished stack. For each finished stack, retitle its document: find it with list_documents (query \"stack-notes: <stack>\"), then save_document with its id and title \"[done] stack-notes: <stack>\" (skip one already prefixed [done]; never resend its content). Do not re-implement or second-guess the sweep's checks; report what it prints in your final message.
+Stack notes live in the tracker, one Linear document per stack titled \"stack-notes: <stack>\" (in the stack's Project, or on the team when it has none), not in a file. After all the Done moves above, run the stack-notes sweep, one deterministic script: bash $NL/lib/stack-notes.sh <target-repo-path> --remote ${notes_dir:-<notes-dir>}$keep_args (the target repo is the --add-dir), adding one more --keep <name> for every stack that still has an open issue labeled nl:stack:<name>. It deletes merged stack branches locally and on origin and prints \"finished <stack>\" for each finished stack. For each finished stack, retitle its document: find it with list_documents (query \"stack-notes: <stack>\"), then save_document with its id and title \"[done] stack-notes: <stack>\" (skip one already prefixed [done]; never resend its content). Do not re-implement or second-guess the sweep's checks; report what it prints in your final message.
 
 Abnormal run: a normal run commits nothing and opens NO PR; the tracker writes above and the branch deletions are the whole job. The one abnormal case is a \"removed-legacy <stack>\" line from the sweep, a docs/stack-notes/<stack>.md file left from before notes moved to the tracker, already staged with git rm. Only then create overnight/<YYYY-MM-DD>/r$run-housekeeping from main, commit the staged removals, and open a PR chore: session housekeeping <date> targeting main, listing the removed files in the body. Otherwise create no branch, no commit and no PR. Anything else odd (a failed tracker call, a flagged label conflict) goes in your final message and the issue comments, not a PR.
 
@@ -881,7 +883,7 @@ dispatch() {
       --add-dir "$repo_path" \
       --model "$NL_MODEL" \
       --permission-mode acceptEdits \
-      --settings .claude/settings.json \
+      --settings "$(nl_settings "$repo_path")" \
       --output-format stream-json \
       --verbose \
       -p \

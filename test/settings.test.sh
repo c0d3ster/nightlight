@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# lib/settings.sh: the --settings JSON every script passes to claude.
+source "$(dirname "$0")/helpers.sh"
+source "$NL/lib/settings.sh"
+nl_real="$(cd "$NL" && pwd -P)"
+
+allow_rules() { jq -r '.permissions.allow[]' <<< "$1"; }
+deny_rules() { jq -r '.permissions.deny[]' <<< "$1"; }
+
+test_file_has_no_unanchored_script_rules() {
+  eq "$(jq -r '.permissions.allow[] | select(test("^Bash\\(bash (\\*/)?lib/"))' "$NL/.claude/settings.json")" "" "script rules live in lib/settings.sh"
+}
+test_script_rules_are_absolute() {
+  local out; out="$(nl_settings "$TMP")"
+  has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/stack-notes.sh:*)"
+  has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/merge-pr.sh * chore/tasks-plan-*)"
+  lacks "$(allow_rules "$out")" 'Bash(bash */lib/'
+  has "$(deny_rules "$out")" 'Bash(git merge *)' "keeps the file's rules"
+}
+test_other_target_denies_editing_nightlight() {
+  has "$(deny_rules "$(nl_settings "$TMP")")" "Edit(/$nl_real/**)"
+}
+test_dogfooding_keeps_edits() {
+  lacks "$(deny_rules "$(nl_settings "$TMP" "$NL")")" 'Edit(/' "nightlight as a target"
+  lacks "$(deny_rules "$(nl_settings "$NL/..")")" 'Edit(/' "a parent dir holding nightlight"
+  lacks "$(deny_rules "$(nl_settings --add-dir "$NL")")" 'Edit(/' "flags skipped"
+}
+
+for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
+done_testing
