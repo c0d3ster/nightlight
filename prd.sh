@@ -5,7 +5,9 @@
 #   skill asks. A repo argument is required (no no-arg fan-out).
 set -e
 
+NL_CALLER_PWD="${NL_CALLER_PWD:-$PWD}"
 cd "$(dirname "$0")"
+source lib/paths.sh
 git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
 
 set -a; source .env; set +a
@@ -17,9 +19,6 @@ REPO="${1:-}"
 shift
 TOPIC="$*"
 
-# same repo resolution as plan.sh / discover.sh / tidy.sh
-[[ "$REPO" != "$(basename "$PWD")" ]] || REPO="."
-[[ -d "$REPO" ]] || REPO="$PROJECT_REPOS_DIR/$REPO"
-REPO="$(cd "$REPO" && pwd -W)"
+REPO="$(nl_resolve_repo "$REPO")" || exit 1
 
 MSYS_NO_PATHCONV=1 claude "/write-prd${TOPIC:+ $TOPIC}" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
