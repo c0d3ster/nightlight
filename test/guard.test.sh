@@ -19,6 +19,11 @@ test_git_rules() {
   denied Bash 'git commit -m "x" --no-verify'
   denied Bash 'git commit -n -m x'
   denied Bash 'git -c core.hooksPath=/dev/null commit -m x'
+  denied Bash 'git merge'
+  denied Bash 'git merge --no-ff other'
+  denied Bash 'git -C /r merge other'
+  allowed Bash 'git merge-base HEAD main'
+  allowed Bash 'git -C /r merge-base HEAD main'
   allowed Bash 'git push -u origin feat/main-menu'
   allowed Bash 'git commit -m "ok"'
 }
