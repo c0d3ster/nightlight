@@ -135,7 +135,7 @@ Unverified, to check live:
 - Does a non-nightlight cwd's `CLAUDE.md` load in `-p` on a normal machine? It didn't in this container (finding 18).
 - Can a mid-run plugin update swap the version dir under a running runner? This only matters if the runner is packaged.
 
-Bugs found, not fixed (pre-existing, outside this doc's scope):
+Bugs found (pre-existing), fixed in #143:
 
 - **Allowlist escape via `*/lib/`:** `Bash(bash */lib/stack-notes.sh:*)`, `*/lib/ensure-labels.sh`, `*/lib/github.sh slug` and `*/lib/merge-pr.sh` match any directory named `lib`. A task session can write `<target>/lib/stack-notes.sh` (Edit is allowed in `acceptEdits`) and run it with `bash <target>/lib/stack-notes.sh`, which runs arbitrary code. Anchoring the rules to nightlight's absolute path, or generating them at launch, closes it.
 - **Deny false positive:** `Bash(git merge*)` also denies `git merge-base`. It was hit in this run.
