@@ -14,11 +14,11 @@ hooks:
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. The target repo is, in order: the --add-dir repo if one is attached; else the repo the args name (a sibling checkout's name, or a path); else the current working directory's repo (`git rev-parse --show-toplevel`) when it is a git checkout other than `<nl>`; else list the git checkouts beside `<nl>` and ask me to pick. Resolve it to an absolute path. GitHub calls are REST: copy the `gh api` command below as written, and never use `gh issue`, `gh pr`, `gh label` or `gh repo`, which need GraphQL and fail in cloud sessions. `<owner/repo>` is `bash <nl>/lib/github.sh slug <repo-path>`.
 
-The rest of the args are the topic, plus optionally a doc to build on (a research doc, an older PRD) and a second repo the work spans. The PRD is a doc in the repo whatever its `taskSource`; this skill never touches TASKS.md, issues or labels.
+Usage: `/write-prd [repo] <topic>`, e.g. `/write-prd lead map` or `/write-prd c0d3ster lead map, building on docs/lead-map-research.md`. After the repo, the args are the topic in free text, which may also name a doc to build on (a research doc, an older PRD) and a second repo the work spans. No topic given: ask for one before Phase 1, in one line. The PRD is a doc in the repo whatever its `taskSource`; this skill never touches TASKS.md, issues or labels.
 
 ## Phase 1: gather
 
-1. Announce: "Drafting a PRD for <topic> in `<repo>`."
+1. Announce: "Drafting a PRD for <topic> in `<repo>`." Use the topic to seed everything below: the code to look at, the questions to ask, the draft title.
 2. Read the repo's CLAUDE.md and README, list `docs/prd/`, and read any doc I named. A PRD on the same topic already exists: offer to revise it instead of writing a second one.
 3. Look at the code the topic touches with targeted `Grep`/`Glob`, enough to name real files, models and commands in the design and acceptance criteria. Don't read whole trees.
 4. Ask me, in one message, only what the code and docs don't answer: the problem, who it's for, goals, non-goals, constraints, and what the first milestone should deliver. Skip what's already clear.
