@@ -242,11 +242,13 @@ Merge stacks bottom-up. Merge solo and housekeeping PRs in any order.
 
 - **No** `--dangerously-skip-permissions`**.** Overnight sessions run with an explicit allowlist and a denylist in `.claude/settings.json`. Anything the allowlist doesn't cover is refused.
 - **The allowlist** covers tests, lint, build, safe git, and `gh api` on the issues, pulls, labels, milestones and search endpoints.
+- **Launch-time rules:** every script passes the settings with `--settings`, built by `lib/settings.sh`. It adds nightlight's own `lib/` scripts by absolute path, so a `lib/` dir written in the target can't borrow their allow rules. It also denies edits to the nightlight checkout unless it's the target. Passing them this way also keeps the allowlist when the checkout isn't a trusted workspace, where Claude Code ignores a project file's allow rules.
 - **The denylist** blocks:
   - pushes naming `main` or `master` in any form, and force pushes
   - `git merge`, and `--no-verify` or `-n` on commit
   - `git -c` and option injection through `git -C`
   - `rm -rf` and `.env` reads
+  - edits to the nightlight checkout, unless it's the target
   - `gh api` DELETE, merge, `contents` and `git` endpoints
   - Linear's delete tools
 - **No self-merges:** sessions can't merge their own work or edit the permissions.

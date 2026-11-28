@@ -10,6 +10,7 @@ cd "$(dirname "$0")"
 git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
 
 set -a; source .env; set +a
+source lib/settings.sh
 : "${PROJECT_REPOS_DIR:?PROJECT_REPOS_DIR not set in .env}"
 command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
 command -v gh >/dev/null || { echo "gh is required for migrate"; exit 1; }
@@ -37,4 +38,4 @@ if [[ "$TO" == "linear" ]]; then
   echo "warn: Linear team ${TEAM:-<chosen in session>} must be dedicated to this repo; dedupe matches any issue on the team." >&2
 fi
 
-MSYS_NO_PATHCONV=1 claude "/migrate-tasks --to $TO" --add-dir "$REPO"
+MSYS_NO_PATHCONV=1 claude "/migrate-tasks --to $TO" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
