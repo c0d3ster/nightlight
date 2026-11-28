@@ -4,7 +4,7 @@
 #   without:   chains discover -> plan -> overnight, each in its own
 #              no-arg multi-repo mode across PROJECT_REPOS_DIR
 #
-#   --deep is forwarded to discover only (--scan is its old name).
+#   --deep is forwarded to discover only.
 #   --stop-after/--limit/--stack/--extra-instructions/--override-prompt/--force
 #   are forwarded to overnight only, exactly as overnight.sh itself defines
 #   them (including its own single-repo requirement for all but --limit and
@@ -17,7 +17,7 @@ DEEP_FLAG=""
 OVERNIGHT_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --deep|--scan) DEEP_FLAG="$1"; shift ;;
+    --deep) DEEP_FLAG="--deep"; shift ;;
     --stop-after|--limit|--stack|--extra-instructions|--override-prompt)
       OVERNIGHT_FLAGS+=("$1" "$2"); shift 2 ;;
     --force)
