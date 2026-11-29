@@ -23,10 +23,16 @@ test_refused_delete_still_succeeds() {
 }
 test_refuses_other_branches() {
   local c; c="$(make_repo acme/app)"
-  for b in main overnight/2026-11-27/r1-01-t1-x chore/tasks-plan-; do
+  for b in main overnight/2026-11-27/r1-01-t1-x chore/tasks-plan- docs/prd- docs/research-x; do
     bash "$NL/lib/merge-pr.sh" "$c" "$b" 2>/dev/null; eq "$?" 2 "refuses $b"
   done
   eq "$(calls)" "" "no API call"
+}
+test_accepts_prd_branches() {
+  local c b=docs/prd-lead-map-2; c="$(make_repo acme/app)"
+  echo '[]' > "$TMP/n.json"; route "GET repos/acme/app/pulls?state=open&head=$(gh_uri "acme:$b")" "$TMP/n.json"
+  bash "$NL/lib/merge-pr.sh" "$c" "$b" 2>"$TMP/e"; eq "$?" 1 "passes the branch check"
+  has "$(cat "$TMP/e")" "no open pull request"
 }
 test_no_open_pr_and_merge_failure() {
   local c; c="$(make_repo acme/app)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: pnpm prd <repo> [topic...] — opens an interactive /write-prd session
-#   that drafts a PRD in the repo's docs/prd/ with you and opens a PR for it.
+#   that drafts a PRD in the repo's docs/prd/ with you, then opens and merges a PR for it.
 #   The topic (free text, e.g. "lead map") seeds the draft; without one, the
 #   skill asks. A repo argument is required (no no-arg fan-out).
 set -e

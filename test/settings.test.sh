@@ -14,6 +14,7 @@ test_script_rules_are_absolute() {
   local out; out="$(nl_settings "$TMP")"
   has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/stack-notes.sh:*)"
   has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/merge-pr.sh * chore/tasks-plan-*)"
+  has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/merge-pr.sh * docs/prd-*)"
   lacks "$(allow_rules "$out")" 'Bash(bash */lib/'
   has "$(deny_rules "$out")" 'Bash(git merge *)' "keeps the file's rules"
 }
