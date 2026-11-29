@@ -4,7 +4,7 @@ Run 2026-11-28 in a Linux cloud container, Claude Code 2.1.332. Builds on [claud
 
 ## Summary
 
-Ship the skills, agents and guard hook as a plugin before launch, and keep the runner a cloned-repo script for now. The repo root can be its own marketplace and plugin with nothing moved (verified live), so `install.sh` and its symlinks give way to two `claude plugin` commands, and the plugin's `hooks/hooks.json` closes the subagent gap that frontmatter hooks leave open. The runner gains little from a plugin today: it already passes `--settings` explicitly, its rules can move to `--append-system-prompt-file` (verified), but a plugin gives it no terminal entry point, no state dir it can see, and no safe way to launch from a skill.
+Ship the skills, agents and guard as a plugin before launch, and keep the runner a cloned-repo script for now. The repo root can be its own marketplace and plugin with nothing moved (verified live), so `install.sh` and its symlinks give way to two `claude plugin` commands. The guard stays a skill frontmatter hook that asks rather than denies, with no plugin-wide `hooks/hooks.json`, so the plugin adds nothing to sessions that never run a nightlight skill. The runner gains little from a plugin today: it already passes `--settings` explicitly, its rules can move to `--append-system-prompt-file` (verified), but a plugin gives it no terminal entry point, no state dir it can see, and no safe way to launch from a skill.
 
 ## Findings
 
@@ -33,6 +33,7 @@ A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, 
 | 15 | A cwd's own `.claude/settings.json` in an untrusted cwd | **Deny applies, allow is ignored**: `Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted.` A fresh plugin cache dir is an untrusted cwd. |
 | 16 | `--add-dir` target's `.claude/settings.json` allow | Not loaded (a target allow for `ls` did nothing in `dontAsk`). Matches the docs. |
 | 17 | `--append-system-prompt-file` in `-p` with `stream-json` | **Works.** The model quoted the file's sentence verbatim. |
+| 18b | A skill hook returning `ask` against an allow rule | **Ask wins.** With `Bash(echo:*)` allowed, the flagged `echo` didn't run (headless has nobody to answer), while a plain `echo` did. Whether auto mode shows the prompt or sends it to the classifier wasn't testable headless. |
 | 18 | `CLAUDE.md` of a non-nightlight cwd in `-p` | **Inconclusive here.** It did not load from a scratch dir even after marking it trusted in a scratch config, while nightlight's own checkout did. This cloud container probably restricts it; recheck on a real machine. |
 
 ### 1. The runner as a plugin
@@ -57,7 +58,7 @@ A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, 
 
 1. **Permissions still go in through `--settings`.** CLI settings beat project and user settings per key, list keys like `permissions.allow` merge across scopes, and a deny from any source is final [docs: settings, permissions]. Unlisted calls in `-p` are still denied [docs: headless].
 2. **The cwd stays a directory nightlight owns, never the target.** With cwd set to the target, its `.claude/settings.json` and `settings.local.json` deny rules and hooks would merge into every session, plus its allow rules once trusted. Its `CLAUDE.md` would load as project memory rather than through `--add-dir`. Today none of that happens. A plugin runner can `cd` to its own root, as today.
-3. **The guard covers what `--settings` can't.** `hooks/hooks.json` fires in every subagent, built-in ones included [docs: hooks; live for plugin agents]. Inside runner sessions that is defense in depth, since `--settings` already applies to subagents.
+3. **The guard isn't needed for the runner.** `--settings` deny rules already apply to every session and subagent, and nothing can override them. The guard only matters in interactive skill sessions (see Decisions under Open Questions).
 
 **What changes for `--add-dir` and trust.**
 
@@ -74,17 +75,17 @@ A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, 
 | Discovery | README only | `/plugin` marketplace UI and, optionally, Anthropic's directory submission [prior] |
 | Windows | Symlinks need Developer Mode, and `install.sh` stops if it gets a copy | Copies, no symlinks [docs: plugin-marketplaces; live on Linux]. Untested on Windows. |
 | Names | `/plan-tasks`, `task-scout` | `/nightlight:plan-tasks`, `nightlight:task-scout` [docs: skills, sub-agents; live]. Bare `/plan-tasks` still works unless another skill takes the name [docs: skills]. |
-| Permission enforcement | Skill frontmatter hook runs `lib/guard.sh` | Same for skills, plus `hooks/hooks.json` [live]. The allowlist still can't ship [docs: plugins-reference, sub-agents]. |
-| Subagent gap | Each agent has its own hook, and built-in agents a skill dispatches (`general-purpose` in multi-repo discover) are uncovered | Plugin agents' frontmatter hooks are **ignored** [docs: sub-agents; live], so `hooks/hooks.json` is the only way, and it covers built-in subagents too [docs: hooks] |
-| Hook path lookup | Skills: `$CLAUDE_PLUGIN_ROOT` is the skill dir, `cd ../../..`. Agents: no variable, `readlink` on `~/.claude/agents/<name>.md` | `${CLAUDE_PLUGIN_ROOT}/lib/guard.sh` everywhere [live]. The current `../../..` would climb **above** the plugin root, fail to find the guard, exit 2 and block every Bash, Read and MCP call. It must change in the same commit. |
-| Scope of the guard | Only while a nightlight skill or agent is active | `hooks/hooks.json` fires in **every** session with the plugin enabled [docs: hooks]. Unscoped, it would apply nightlight's denylist (`rm -rf`, `git merge*`, `.env` reads, `git -c`) to all of the user's work. The guard must exit 0 unless `agent_type` starts with `nightlight:` or `NIGHTLIGHT_RUN` is set [live: both are visible to the hook]. |
+| Permission enforcement | Skill frontmatter hook runs `lib/guard.sh` | Same for skills [live]. A `hooks/hooks.json` could also deny, but was decided against (see Scope of the guard). The allowlist still can't ship [docs: plugins-reference, sub-agents]. |
+| Subagent gap | Each agent had its own hook (removed in #144), and built-in agents a skill dispatches (`general-purpose` in multi-repo discover) were never covered | Plugin agents' frontmatter hooks are **ignored** [docs: sub-agents; live]. Only `hooks/hooks.json` could cover them, and it runs in every session. Decided: leave subagents uncovered; nightlight's two agents only read. |
+| Hook path lookup | Skills: `$CLAUDE_PLUGIN_ROOT` is the skill dir, `cd ../../..`. Agents: `readlink` on `~/.claude/agents/<name>.md` (removed in #144) | `$CLAUDE_PLUGIN_ROOT/lib/guard.sh` in each skill [live]. The current `../../..` would climb **above** the plugin root, fail to find the guard, exit 2 and block every Bash, Read and MCP call. It must change in the same commit. |
+| Scope of the guard | From a skill's first run to the end of that session | Same, as long as it stays a skill hook. A `hooks/hooks.json` would fire in **every** session with the plugin enabled [docs: hooks] and need a scope check (`agent_type` starting `nightlight:`, or `NIGHTLIGHT_RUN` set, both visible to the hook [live]) on every tool call. Decided against. |
 | Managed machines | `strictPluginOnlyCustomization` turns skill hooks off | Plugin skill hooks and plugin hooks survive it; `allowManagedHooksOnly` still blocks them [docs: hooks, skills] |
 
 ## Recommendation
 
-**Recommendation, not a decision.** Ship the skills, agents and guard as a plugin before launch, with the repo root as its own marketplace. Keep the runner a cloned-repo script and revisit packaging it after launch.
+**Recommendation, not a decision**, updated with the owner's decisions under Open Questions. Ship the skills, agents and guard as a plugin before launch, with the repo root as its own marketplace. Keep the runner a cloned-repo script and revisit packaging it after launch.
 
-Why: the plugin fixes real problems now (Windows symlinks, the subagent gap, the fragile hook lookup, `install.sh` re-runs) at low risk, since loading was verified with nothing moved. Packaging the runner fixes nothing a user hits today, and it needs a shim built on an undocumented file plus a state-dir and rules-file refactor.
+Why: the plugin fixes real problems now (Windows symlinks, the fragile hook lookup, `install.sh` re-runs) at low risk, since loading was verified with nothing moved. Packaging the runner fixes nothing a user hits today, and it needs a shim built on an undocumented file plus a state-dir and rules-file refactor.
 
 ### Minimal layout (additions only, nothing moves)
 
@@ -94,26 +95,20 @@ Why: the plugin fixes real problems now (Windows symlinks, the subagent gap, the
                      "skills": "./.claude/skills/",
                      "agents": ["./.claude/agents/task-scout.md", "./.claude/agents/task-investigator.md"]
   marketplace.json   name "nightlight", owner, plugins: [{ "name": "nightlight", "source": "./" }]
-hooks/
-  hooks.json         PreToolUse, matcher "Bash|Read|mcp__.*",
-                     command: bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"
-lib/guard.sh         + scope check: exit 0 unless agent_type starts with "nightlight:" or NIGHTLIGHT_RUN is set
 .claude/skills/*     frontmatter hook path becomes "$CLAUDE_PLUGIN_ROOT/lib/guard.sh"
-.claude/agents/*     frontmatter hooks removed (ignored in a plugin); hooks.json covers them
 ```
 
-No `bin/` yet. No plugin `settings.json`, since it can't carry permissions.
+No `hooks/hooks.json`, no `bin/` yet, and no plugin `settings.json`, since it can't carry permissions. The guard already asks instead of denying, and the agents already have no hooks (#144).
 
 ### Migration steps
 
 1. Add `plugin.json` and `marketplace.json`. Verify: `claude plugin validate .` passes with only description and author warnings, and lists the five skills and two agents.
-2. Change each skill's hook command to `$CLAUDE_PLUGIN_ROOT/lib/guard.sh`, keeping the not-found exit 2. Verify: a plugin skill denies `git merge` from another repo.
-3. Add `hooks/hooks.json` and the guard's scope check. Remove the agents' frontmatter hooks. Verify: (a) a deny inside `nightlight:task-scout`; (b) a deny inside a `general-purpose` agent dispatched by `/nightlight:discover-tasks`; (c) no deny in an unrelated session with the plugin enabled.
-4. Have `plan.sh`, `discover.sh`, `prd.sh`, `migrate.sh` and `tidy.sh` pass `--plugin-dir "$NL"` and type `/nightlight:<skill>`. That way they never depend on what the user installed. Set `NIGHTLIGHT_RUN=1` in `overnight.sh`. Verify: what happens when the same plugin is both installed and passed by `--plugin-dir` (see Open Questions).
-5. Update skill text and docs to the `nightlight:` names, including the skills' own `task-scout`/`task-investigator` dispatch lines, `/plan-tasks` mentions in prompts, and the README.
-6. Replace `install.sh` with the two `claude plugin` commands in the README, and keep `install.sh --unlink` for one release so existing users can remove their links. Verify on Windows Git Bash: install from the local clone, run `/nightlight:plan-tasks` from another repo, and confirm the guard runs.
-7. Test a GitHub-sourced install (`claude plugin marketplace add c0d3ster/nightlight`) on a second machine. Verify `CLAUDE_PLUGIN_ROOT` points at the cache copy and `lib/guard.sh` is there with its exec bit.
-8. Tag the release and bump `version` with it from then on.
+2. Change each skill's hook command to `$CLAUDE_PLUGIN_ROOT/lib/guard.sh`, keeping the not-found exit 2. Verify interactively from another repo: after `/nightlight:discover-tasks`, `git merge` prompts and runs once approved, in default mode and in auto mode.
+3. Have `plan.sh`, `discover.sh`, `prd.sh`, `migrate.sh` and `tidy.sh` pass `--plugin-dir "$NL"` and type `/nightlight:<skill>`. That way they never depend on what the user installed. Verify: what happens when the same plugin is both installed and passed by `--plugin-dir` (see Open Questions).
+4. Update skill text and docs to the `nightlight:` names, including the skills' own `task-scout`/`task-investigator` dispatch lines, `/plan-tasks` mentions in prompts, and the README.
+5. Replace `install.sh` with the two `claude plugin` commands in the README, and keep `install.sh --unlink` for one release so existing users can remove their links. Verify on Windows Git Bash: install from the local clone, run `/nightlight:plan-tasks` from another repo, and confirm the guard prompts.
+6. Test a GitHub-sourced install (`claude plugin marketplace add c0d3ster/nightlight`) on a second machine. Verify `CLAUDE_PLUGIN_ROOT` points at the cache copy and `lib/guard.sh` is there with its exec bit.
+7. Tag the release and bump `version` with it from then on.
 
 ### Later, if the runner is packaged
 
@@ -121,21 +116,21 @@ Resolve `NIGHTLIGHT_HOME` from `BASH_SOURCE`. Move `.env`, `logs/`, `stats/` and
 
 ## Open Questions
 
-Need the owner:
+Decided by the owner (2026-11-29):
 
-- Is the namespace change acceptable at launch (`/nightlight:plan-tasks` in docs, bare `/plan-tasks` working where unambiguous)?
-- Should the GitHub marketplace be advertised at launch, which commits to bumping `version` every release, or only "add your clone as a local marketplace", which needs no versioning?
-- Is it acceptable that the plugin guard sees every tool call in every session (exiting 0 outside nightlight), or should the plugin be off by default (`defaultEnabled: false`) and enabled per project?
+- **Namespacing:** accepted. Skills become `/nightlight:<skill>`; bare names still work where unambiguous.
+- **Distribution:** advertise the GitHub marketplace (`claude plugin marketplace add c0d3ster/nightlight`) at launch, and bump `version` every release.
+- **Enabled everywhere,** with no per-call cost outside nightlight: no plugin-wide `hooks/hooks.json` and no scope check. The guard stays a skill frontmatter hook, and it asks rather than denies, so a merge or push later in a session that ran `/discover-tasks` prompts instead of being refused. Overnight keeps the hard denies through `--settings`. Subagents are not covered; nightlight's two agents only read. Done in #144.
 
 Unverified, to check live:
 
 - Which copy wins when the same plugin is installed and also passed with `--plugin-dir`?
-- Does a plugin hook's deny hold under `bypassPermissions` and `auto`? The docs don't say, and the test was refused here.
+- Does the guard's `ask` reach you as a prompt in auto mode, or go to the classifier? Verified only headless (finding 18b).
 - Does a GitHub-sourced install copy `lib/`, dotfiles and exec bits intact on Windows, and does `CLAUDE_PLUGIN_ROOT` then point at the cache?
 - Does a non-nightlight cwd's `CLAUDE.md` load in `-p` on a normal machine? It didn't in this container (finding 18).
 - Can a mid-run plugin update swap the version dir under a running runner? This only matters if the runner is packaged.
 
-Bugs found (pre-existing), fixed in #143:
+Bugs found (pre-existing), all fixed in #143:
 
 - **Allowlist escape via `*/lib/`:** `Bash(bash */lib/stack-notes.sh:*)`, `*/lib/ensure-labels.sh`, `*/lib/github.sh slug` and `*/lib/merge-pr.sh` match any directory named `lib`. A task session can write `<target>/lib/stack-notes.sh` (Edit is allowed in `acceptEdits`) and run it with `bash <target>/lib/stack-notes.sh`, which runs arbitrary code. Anchoring the rules to nightlight's absolute path, or generating them at launch, closes it.
 - **Deny false positive:** `Bash(git merge*)` also denies `git merge-base`. It was hit in this run.
