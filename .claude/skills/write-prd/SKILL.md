@@ -1,6 +1,6 @@
 ---
 name: write-prd
-description: Drafts a PRD with me in a target repo's docs/prd/, in the standard format /discover-tasks parses into task candidates, and opens a PR for it. Use when planning a feature before breaking it into tasks, or to restructure an older PRD or fold a research doc into one.
+description: Drafts a PRD with me in a target repo's docs/prd/, in the standard format /discover-tasks parses into task candidates, then opens a PR for it and merges it once I've approved the draft. Use when planning a feature before breaking it into tasks, or to restructure an older PRD or fold a research doc into one.
 disable-model-invocation: true
 hooks:
   PreToolUse:
@@ -37,7 +37,9 @@ Usage: `/write-prd [repo] <topic>`, e.g. `/write-prd lead map` or `/write-prd c0
 3. Pull latest, branch off it as `docs/prd-<slug>` (append `-2`, `-3`... if taken locally or on the remote).
 4. Stage only the PRD file and any research doc I agreed to delete. Never `git add -A`.
 5. Commit as `docs(prd): <title>` (or `docs(prd): revise <title>`), push, and open a PR: `gh api -X POST repos/<owner/repo>/pulls -f head=<branch> -f base=<default> -f title='<title>' -F body=@<file> --jq .html_url`. The body is the Summary plus the milestone list.
-6. Report the PR URL. Never merge it: a PRD is reviewed like code. Once it's merged, `/discover-tasks` turns its units into candidates.
+6. Merge it: `bash <nl>/lib/merge-pr.sh <repo> <branch-name>` (a rebase merge, then a best-effort branch delete), using the exact branch name from step 3, not a PR number: the script only merges `docs/prd-*` branches, and that's what the scoped permission matches against. This is safe because I approved the draft in Phase 2; the merge completes something already signed off on, it doesn't approve anything new.
+7. Merge command fails (e.g. branch protection requires a review)? Report the failure and the PR URL plainly and leave the PR open. Don't retry, don't force, and don't fall back to raw `git merge` or `gh api` merges, which stay denied.
+8. Merge succeeds: `git -C <repo> checkout` the default branch and pull latest, then report the merged PR URL. `/discover-tasks` now turns the PRD's units into candidates.
 
 Do not implement any code in this session.
 

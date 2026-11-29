@@ -19,7 +19,8 @@ nl_settings() {
   jq -c --arg nl "$nl" --argjson self "$self" '
     .permissions.allow += ([
       "stack-notes.sh:*", "ensure-labels.sh:*", "github.sh slug:*",
-      "merge-pr.sh * chore/tasks-discover-*", "merge-pr.sh * chore/tasks-plan-*", "merge-pr.sh * chore/tasks-migrate-*"
+      "merge-pr.sh * chore/tasks-discover-*", "merge-pr.sh * chore/tasks-plan-*", "merge-pr.sh * chore/tasks-migrate-*",
+      "merge-pr.sh * docs/prd-*"
     ] | map("Bash(bash \($nl)/lib/\(.))"))
     | if $self then . else .permissions.deny += ["Edit(/\($nl)/**)"] end
   ' "$nl/.claude/settings.json"

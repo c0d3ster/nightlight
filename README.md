@@ -39,7 +39,7 @@ Every script has a `pnpm` alias that takes the same args.
 | Script                                     | pnpm                  | What it does                                                                                               |
 | ------------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `./discover.sh [repo] [--deep]`            | `pnpm discover`       | turn the repo's memory and PRDs into task candidates (with `--deep`, also its README, code and other docs) |
-| `./prd.sh <repo> [topic]`                  | `pnpm prd`            | draft a PRD in `docs/prd/` with you, then open a PR                                                        |
+| `./prd.sh <repo> [topic]`                  | `pnpm prd`            | draft a PRD in `docs/prd/` with you, then open and merge a PR                                              |
 | `./plan.sh [repo]`                         | `pnpm plan`           | break tasks down, number them, assign stacks                                                               |
 | `./overnight.sh [repo] [flags]`            | `pnpm overnight`      | the unattended run                                                                                         |
 | `./nightlight.sh [repo] [--deep] [flags]`  | `pnpm nightlight`     | discover, plan and overnight chained, with a `[y/N]` before overnight                                      |
@@ -87,7 +87,7 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 
 | Skill                                | Script        | What it does                                                                                                                                     |
 | ------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/write-prd [repo] <topic>`          | `prd.sh`      | drafts a PRD in `docs/prd/` with you and opens a PR for it                                                                                       |
+| `/write-prd [repo] <topic>`          | `prd.sh`      | drafts a PRD in `docs/prd/` with you, then opens and merges a PR for it                                                                          |
 | `/discover-tasks [--deep]`           | `discover.sh` | proposes task candidates                                                                                                                         |
 | `/plan-tasks`                        | `plan.sh`     | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/migrate-tasks --to github\|linear` | `migrate.sh`  | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
@@ -97,7 +97,7 @@ Every skill investigates first and asks before writing.
 
 - **Local mode:** the only writes are the task list and `docs/nightlight-meta.json`, through a small PR the skill merges once you've approved its content.
 - **GitHub and Linear mode:** the writes are issues and labels.
-- **`/write-prd`:** writes only the PRD, through a PR it never merges.
+- **`/write-prd`:** writes only the PRD, through a PR it merges once you've approved the draft.
 
 **Where tasks come from:** write a PRD with `/write-prd`, merge it, then run `/discover-tasks`.
 
@@ -256,9 +256,9 @@ Merge stacks bottom-up. Merge solo and housekeeping PRs in any order.
 
 The denylist matches command text, so it's a guardrail, not a sandbox. It misses combined short flags like `git commit -anm`, `git push --mirror` and `--all`. It also refuses a commit message that contains `-c` or `-n`. Turn on branch protection for `main` on every target repo: that's what actually enforces it.
 
-**One exception:** `/discover-tasks` and `/plan-tasks`, and `/migrate-tasks` after a separate yes, merge their own task-list PR once you've approved its content. They do it through `lib/merge-pr.sh`: a rebase merge over REST, then a best-effort branch delete.
+**One exception:** `/discover-tasks`, `/plan-tasks` and `/write-prd`, and `/migrate-tasks` after a separate yes, merge their own task-list or PRD PR once you've approved its content. They do it through `lib/merge-pr.sh`: a rebase merge over REST, then a best-effort branch delete.
 
-- The script only merges `chore/tasks-discover-*`, `chore/tasks-plan-*` and `chore/tasks-migrate-*` branches, and the allowlist only permits it for those.
+- The script only merges `chore/tasks-discover-*`, `chore/tasks-plan-*`, `chore/tasks-migrate-*` and `docs/prd-*` branches, and the allowlist only permits it for those.
 - Raw `gh api` merges and `git merge` stay denied.
 - Overnight task and housekeeping PRs always wait for you.
 
