@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# PreToolUse hook: applies nightlight's .claude/settings.json deny list to a
-# session that isn't running from nightlight (a skill invoked inside another
-# repo, or a future plugin). Skills can't ship permission rules, but their
-# frontmatter hooks can deny, so each skill registers this when it runs.
+# PreToolUse hook each skill registers in its frontmatter: a call that matches a
+# deny rule in nightlight's .claude/settings.json prompts you first instead of
+# going through on an allow rule or auto mode. It asks rather than denies
+# because you're there and may want the call (a merge after /discover-tasks),
+# and the hook stays on for the rest of the session once the skill has run.
+# Overnight runs don't use it: --settings applies the deny rules outright.
 #
-# Reads the hook's JSON on stdin; prints a deny decision when the call matches a
+# Reads the hook's JSON on stdin; prints an ask decision when the call matches a
 # deny rule, nothing otherwise (the normal permission flow then decides). The
 # matching mirrors the rule text, like the settings rules themselves: a Bash
 # command is checked whole and per part of a chain (&&, ||, ;, |, newline), a
@@ -14,9 +16,9 @@ settings="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.claude/settings.json
 input="$(cat)"
 tool="$(jq -r '.tool_name // empty' <<< "$input")"
 
-deny() {
-  jq -cn --arg r "nightlight denies this ($1, from its .claude/settings.json)" \
-    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
+ask() {
+  jq -cn --arg r "nightlight flags this ($1, from its .claude/settings.json deny list)" \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
   exit 0
 }
 
@@ -39,19 +41,19 @@ case "$tool" in
     for rule in "${rules[@]}"; do
       [[ "$rule" == 'Bash('*')' ]] || continue
       pat="${rule#Bash(}"; pat="${pat%)}"
-      matches "$cmd" "$pat" && deny "$rule"
-      for part in "${parts[@]}"; do [[ -n "$part" ]] && matches "$part" "$pat" && deny "$rule"; done
+      matches "$cmd" "$pat" && ask "$rule"
+      for part in "${parts[@]}"; do [[ -n "$part" ]] && matches "$part" "$pat" && ask "$rule"; done
     done ;;
   Read)
     path="$(jq -r '.tool_input.file_path // empty' <<< "$input")"
     for rule in "${rules[@]}"; do
       [[ "$rule" == 'Read('*')' ]] || continue
       pat="${rule#Read(}"; pat="${pat%)}"
-      matches "${path##*/}" "$pat" && deny "$rule"
+      matches "${path##*/}" "$pat" && ask "$rule"
     done ;;
   mcp__*)
     for rule in "${rules[@]}"; do
-      [[ "${rule,,}" == "${tool,,}" ]] && deny "$rule"
+      [[ "${rule,,}" == "${tool,,}" ]] && ask "$rule"
     done ;;
 esac
 exit 0
