@@ -1,10 +1,10 @@
 # Packaging nightlight as a Claude Code plugin
 
-Run 2026-11-28 in a Linux cloud container, Claude Code 2.1.332. Builds on [claude-plugin-distribution.md](claude-plugin-distribution.md) (2026-11-06, Windows), which covered `bin/`, `BASH_SOURCE` and the runner's path assumptions. This doc answers how the overnight runner would work as a plugin, what a plugin gains over `install.sh`, and whether to ship one before launch.
+Run 2026-11-28 in a Linux cloud container, Claude Code 2.1.332. Builds on [claude-plugin-distribution.md](claude-plugin-distribution.md) (2026-11-06, Windows), which covered `bin/`, `BASH_SOURCE` and the runner's path assumptions. This doc sets out how nightlight ships as a plugin at launch, how the overnight runner relates to it, and what a plugin gains over `install.sh`.
 
 ## Summary
 
-Ship the skills, agents and guard as a plugin before launch, and keep the runner a cloned-repo script for now. The repo root can be its own marketplace and plugin with nothing moved (verified live), so `install.sh` and its symlinks give way to two `claude plugin` commands. The guard stays a skill frontmatter hook that asks rather than denies, with no plugin-wide `hooks/hooks.json`, so the plugin adds nothing to sessions that never run a nightlight skill. The runner gains little from a plugin today: it already passes `--settings` explicitly, its rules can move to `--append-system-prompt-file` (verified), but a plugin gives it no terminal entry point, no state dir it can see, and no safe way to launch from a skill.
+nightlight ships at launch as a Claude Code plugin holding the skills, agents and guard, installed from the GitHub marketplace in this repo. The repo root is both the marketplace and the plugin, with nothing moved (verified live). `install.sh` and its symlinks give way to two `claude plugin` commands. The plugin is enabled everywhere and adds nothing to sessions that never run a nightlight skill: the guard is a skill frontmatter hook that asks rather than denies, and there is no plugin-wide `hooks/hooks.json`. The runner stays a cloned-repo script. A plugin gives it no terminal entry point, no state dir it can see, and no safe way to launch from a skill.
 
 ## Findings
 
@@ -33,8 +33,8 @@ A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, 
 | 15 | A cwd's own `.claude/settings.json` in an untrusted cwd | **Deny applies, allow is ignored**: `Ignoring 1 permissions.allow entry from .claude/settings.json: this workspace has not been trusted.` A fresh plugin cache dir is an untrusted cwd. |
 | 16 | `--add-dir` target's `.claude/settings.json` allow | Not loaded (a target allow for `ls` did nothing in `dontAsk`). Matches the docs. |
 | 17 | `--append-system-prompt-file` in `-p` with `stream-json` | **Works.** The model quoted the file's sentence verbatim. |
-| 18b | A skill hook returning `ask` against an allow rule | **Ask wins.** With `Bash(echo:*)` allowed, the flagged `echo` didn't run (headless has nobody to answer), while a plain `echo` did. Whether auto mode shows the prompt or sends it to the classifier wasn't testable headless. |
 | 18 | `CLAUDE.md` of a non-nightlight cwd in `-p` | **Inconclusive here.** It did not load from a scratch dir even after marking it trusted in a scratch config, while nightlight's own checkout did. This cloud container probably restricts it; recheck on a real machine. |
+| 19 | A skill hook returning `ask` against an allow rule | **Ask wins.** With `Bash(echo:*)` allowed, the flagged `echo` didn't run (headless has nobody to answer), while a plain `echo` did. Whether auto mode shows the prompt or sends it to the classifier wasn't testable headless. |
 
 ### 1. The runner as a plugin
 
@@ -42,14 +42,14 @@ A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, 
 
 - **A skill that launches it in the background.** Rejected. The runner lives for hours, sleeps through usage-limit resets and kills its children on exit. As a background Bash task it dies with the interactive session (closed terminal, sleep, sign-in expiry) [prior]. In `-p`, background work is capped at 10 minutes and plugin monitors don't start at all [docs: headless, plugins-reference].
 - **Plugin `bin/`.** `bin/` is on the Bash tool's PATH only; the user's terminal is not documented [docs: plugins-reference]. A terminal or cron entry point needs a shim (e.g. `~/.local/bin/nightlight`) that finds the current version. The version dir changes on every update and old ones are pruned after 14 days [prior], so the shim has to read `installPath` from `~/.claude/plugins/installed_plugins.json` each time, an undocumented format [live].
-- **Cloned-repo script (today).** Works, and since #139 `<nightlight>/overnight.sh .` works from inside any repo.
+- **Cloned-repo script.** Works, including `<nightlight>/overnight.sh .` from inside any repo.
 
 **Where its inputs come from without a checkout as cwd.**
 
 | Input | Today | As a plugin |
 | --- | --- | --- |
-| Allowlist and denylist | `--settings .claude/settings.json`, already explicit (`overnight.sh` `dispatch()`) | Same flag, absolute path into the plugin root. Applies with no trust needed [live]. Never rely on the cwd's project settings: their allow rules are ignored until the dir is trusted [live]. |
-| Workflow rules (`CLAUDE.md`, 140 lines) | Loaded as project memory because cwd is nightlight | Not loadable from a plugin [docs, live]. Move to a rules file passed with `--append-system-prompt-file` [live]. The prompts' "CLAUDE.md of THIS repo" wording and "run it from this repo, nightlight" lines change with it. |
+| Allowlist and denylist | `--settings`, built at launch by `lib/settings.sh` with the checkout's absolute paths | Same flag and builder, run from the plugin root. Applies with no trust needed [live]. Never rely on the cwd's project settings: their allow rules are ignored until the dir is trusted [live]. |
+| Workflow rules (`CLAUDE.md`, 140 lines) | Loaded as project memory because cwd is nightlight | Not loadable from a plugin [docs, live]. Move to a rules file passed with `--append-system-prompt-file` [live], and reword the prompts that point at "the CLAUDE.md of THIS repo". |
 | `.env` (`PROJECT_REPOS_DIR`, `NIGHTLIGHT_MODEL`, `LINEAR_API_KEY`) | `source .env` in the checkout | Can't live in the version dir. `CLAUDE_PLUGIN_DATA` isn't visible to `bin/` [live], and its path differs between `--plugin-dir` and installed use [live]. Use a home config dir, e.g. `${XDG_CONFIG_HOME:-~/.config}/nightlight/.env`, overridable by `NIGHTLIGHT_STATE_DIR`. |
 | `logs/`, `stats/`, the per-repo lock | Inside the checkout | Same state dir. The lock must move too, or two versions could run against one repo. |
 | `format-stream.jq`, `lib/*`, `docs/stats-schema.json` | Relative to the checkout | Resolved from `BASH_SOURCE` [prior, live]. |
@@ -58,12 +58,12 @@ A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, 
 
 1. **Permissions still go in through `--settings`.** CLI settings beat project and user settings per key, list keys like `permissions.allow` merge across scopes, and a deny from any source is final [docs: settings, permissions]. Unlisted calls in `-p` are still denied [docs: headless].
 2. **The cwd stays a directory nightlight owns, never the target.** With cwd set to the target, its `.claude/settings.json` and `settings.local.json` deny rules and hooks would merge into every session, plus its allow rules once trusted. Its `CLAUDE.md` would load as project memory rather than through `--add-dir`. Today none of that happens. A plugin runner can `cd` to its own root, as today.
-3. **The guard isn't needed for the runner.** `--settings` deny rules already apply to every session and subagent, and nothing can override them. The guard only matters in interactive skill sessions (see Decisions under Open Questions).
+3. **The runner doesn't use the guard.** `--settings` deny rules apply to every session and subagent, and nothing can override them. The guard exists only for interactive skill sessions.
 
 **What changes for `--add-dir` and trust.**
 
 - `--add-dir` loads the target's skills, agents and commands, and from its settings files only `enabledPlugins` and `extraKnownMarketplaces` [docs: permissions]. Its permission rules don't load [docs, live]. That is the same with or without a plugin. Note it means a target repo can switch on plugins the user already has installed in overnight sessions. It isn't new, but it is worth knowing.
-- Trust matters for the first time. A new plugin version is a new, untrusted cwd. Today the checkout's own `.claude/settings.json` allow list is silently ignored in an untrusted checkout and survives only because `overnight.sh` passes the same file with `--settings`. A plugin runner must keep doing that.
+- Trust matters. A new plugin version is a new, untrusted cwd, and a project file's allow rules are ignored there. Every script passes the settings with `--settings`, which applies without trust, and a plugin runner keeps doing that.
 
 ### 2. Plugin versus clone plus `install.sh`
 
@@ -71,21 +71,29 @@ A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, 
 | --- | --- | --- |
 | Install | Clone, `bash install.sh`, re-run when a skill is added | `claude plugin marketplace add <clone or c0d3ster/nightlight>` then `claude plugin install nightlight@nightlight` |
 | Updates | `git pull` | From the clone as a local marketplace: `git pull`, picked up at the next session start, no version bump [docs: plugin-marketplaces]. From GitHub: `claude plugin update`. Auto-update is off by default for third-party marketplaces [docs: discover-plugins]. |
-| Versioning | None | `version` in `plugin.json` pins installs until it changes [docs: plugins-reference]. Every release has to bump it, or GitHub installs never see the change. |
+| Versioning | None | `version` in `plugin.json` pins installs until it changes [docs: plugins-reference]. Every release bumps it. |
 | Discovery | README only | `/plugin` marketplace UI and, optionally, Anthropic's directory submission [prior] |
 | Windows | Symlinks need Developer Mode, and `install.sh` stops if it gets a copy | Copies, no symlinks [docs: plugin-marketplaces; live on Linux]. Untested on Windows. |
-| Names | `/plan-tasks`, `task-scout` | `/nightlight:plan-tasks`, `nightlight:task-scout` [docs: skills, sub-agents; live]. Bare `/plan-tasks` still works unless another skill takes the name [docs: skills]. |
-| Permission enforcement | Skill frontmatter hook runs `lib/guard.sh` | Same for skills [live]. A `hooks/hooks.json` could also deny, but was decided against (see Scope of the guard). The allowlist still can't ship [docs: plugins-reference, sub-agents]. |
-| Subagent gap | Each agent had its own hook (removed in #144), and built-in agents a skill dispatches (`general-purpose` in multi-repo discover) were never covered | Plugin agents' frontmatter hooks are **ignored** [docs: sub-agents; live]. Only `hooks/hooks.json` could cover them, and it runs in every session. Decided: leave subagents uncovered; nightlight's two agents only read. |
-| Hook path lookup | Skills: `$CLAUDE_PLUGIN_ROOT` is the skill dir, `cd ../../..`. Agents: `readlink` on `~/.claude/agents/<name>.md` (removed in #144) | `$CLAUDE_PLUGIN_ROOT/lib/guard.sh` in each skill [live]. The current `../../..` would climb **above** the plugin root, fail to find the guard, exit 2 and block every Bash, Read and MCP call. It must change in the same commit. |
-| Scope of the guard | From a skill's first run to the end of that session | Same, as long as it stays a skill hook. A `hooks/hooks.json` would fire in **every** session with the plugin enabled [docs: hooks] and need a scope check (`agent_type` starting `nightlight:`, or `NIGHTLIGHT_RUN` set, both visible to the hook [live]) on every tool call. Decided against. |
+| Names | `/plan-tasks`, `task-scout` | `/nightlight:plan-tasks`, `nightlight:task-scout` [docs: skills, sub-agents; live]. Bare `/plan-tasks` works unless another skill takes the name [docs: skills]. |
+| Permission enforcement | Skill frontmatter hook runs `lib/guard.sh`, which asks before any call on the deny list | Same [live]. The allowlist can't ship in a plugin [docs: plugins-reference, sub-agents]. |
+| Subagents | Not covered: nightlight's two agents only read and carry no hooks | Same. Plugin agents' frontmatter hooks are ignored anyway [docs: sub-agents; live], and only a `hooks/hooks.json` could reach subagents, at a cost in every session. |
+| Hook path lookup | `$CLAUDE_PLUGIN_ROOT` is the skill dir, `cd ../../..` | `$CLAUDE_PLUGIN_ROOT` is the plugin root, so the hook uses `$CLAUDE_PLUGIN_ROOT/lib/guard.sh` [live]. `../../..` would climb above the root, miss the guard, exit 2 and block every Bash, Read and MCP call, so the path changes in the same commit as the manifest. |
+| Scope of the guard | From a skill's first run to the end of that session | Same. No `hooks/hooks.json`: it would fire in every session with the plugin enabled [docs: hooks] and add a scope check to every tool call. |
 | Managed machines | `strictPluginOnlyCustomization` turns skill hooks off | Plugin skill hooks and plugin hooks survive it; `allowManagedHooksOnly` still blocks them [docs: hooks, skills] |
 
 ## Recommendation
 
-**Recommendation, not a decision**, updated with the owner's decisions under Open Questions. Ship the skills, agents and guard as a plugin before launch, with the repo root as its own marketplace. Keep the runner a cloned-repo script and revisit packaging it after launch.
+Requirements for launch:
 
-Why: the plugin fixes real problems now (Windows symlinks, the fragile hook lookup, `install.sh` re-runs) at low risk, since loading was verified with nothing moved. Packaging the runner fixes nothing a user hits today, and it needs a shim built on an undocumented file plus a state-dir and rules-file refactor.
+- **Package:** the skills, agents and guard ship as the `nightlight` plugin. The repo root is both marketplace and plugin.
+- **Install:** `claude plugin marketplace add c0d3ster/nightlight`, then `claude plugin install nightlight@nightlight`. Every release bumps `version` in `plugin.json`.
+- **Names:** skills are `/nightlight:<skill>` and agents `nightlight:<agent>`. Bare names work where unambiguous.
+- **Enabled everywhere,** at no cost to sessions that don't run a nightlight skill: no `hooks/hooks.json`, no scope check.
+- **Guard:** a skill frontmatter hook. Once a skill has run, any call matching nightlight's deny list prompts you, so a merge or push later in the session is one approval away rather than refused.
+- **Subagents:** not guarded. nightlight's two agents only read.
+- **Runner:** stays a cloned-repo script and applies the deny list outright through `--settings`. It is not packaged at launch.
+
+Why: the plugin fixes real problems (Windows symlinks, the fragile hook lookup, `install.sh` re-runs) at low risk, since loading was verified with nothing moved. Packaging the runner fixes nothing a user hits today, and needs a shim built on an undocumented file plus a state-dir and rules-file refactor.
 
 ### Minimal layout (additions only, nothing moves)
 
@@ -98,7 +106,7 @@ Why: the plugin fixes real problems now (Windows symlinks, the fragile hook look
 .claude/skills/*     frontmatter hook path becomes "$CLAUDE_PLUGIN_ROOT/lib/guard.sh"
 ```
 
-No `hooks/hooks.json`, no `bin/` yet, and no plugin `settings.json`, since it can't carry permissions. The guard already asks instead of denying, and the agents already have no hooks (#144).
+No `hooks/hooks.json`, no `bin/`, and no plugin `settings.json`, since it can't carry permissions.
 
 ### Migration steps
 
@@ -112,29 +120,17 @@ No `hooks/hooks.json`, no `bin/` yet, and no plugin `settings.json`, since it ca
 
 ### Later, if the runner is packaged
 
-Resolve `NIGHTLIGHT_HOME` from `BASH_SOURCE`. Move `.env`, `logs/`, `stats/` and the lock to `${XDG_CONFIG_HOME:-~/.config}/nightlight` (`NIGHTLIGHT_STATE_DIR` override). Move the workflow rules into `rules/overnight.md` passed with `--append-system-prompt-file`, and have `CLAUDE.md` point to it so dogfooding still works. Generate the `--settings` file at launch with absolute plugin paths. Ship `bin/nightlight` plus a `/nightlight:setup` skill that writes a terminal shim reading `installed_plugins.json`. Keep the cwd at the plugin root, never the target.
+Resolve `NIGHTLIGHT_HOME` from `BASH_SOURCE`. Move `.env`, `logs/`, `stats/` and the lock to `${XDG_CONFIG_HOME:-~/.config}/nightlight` (`NIGHTLIGHT_STATE_DIR` override). Move the workflow rules into `rules/overnight.md` passed with `--append-system-prompt-file`, and have `CLAUDE.md` point to it so dogfooding still works. Keep building `--settings` with `lib/settings.sh`, which already uses absolute paths. Ship `bin/nightlight` plus a `/nightlight:setup` skill that writes a terminal shim reading `installed_plugins.json`. Keep the cwd at the plugin root, never the target.
 
 ## Open Questions
 
-Decided by the owner (2026-11-29):
-
-- **Namespacing:** accepted. Skills become `/nightlight:<skill>`; bare names still work where unambiguous.
-- **Distribution:** advertise the GitHub marketplace (`claude plugin marketplace add c0d3ster/nightlight`) at launch, and bump `version` every release.
-- **Enabled everywhere,** with no per-call cost outside nightlight: no plugin-wide `hooks/hooks.json` and no scope check. The guard stays a skill frontmatter hook, and it asks rather than denies, so a merge or push later in a session that ran `/discover-tasks` prompts instead of being refused. Overnight keeps the hard denies through `--settings`. Subagents are not covered; nightlight's two agents only read. Done in #144.
-
-Unverified, to check live:
+To verify live:
 
 - Which copy wins when the same plugin is installed and also passed with `--plugin-dir`?
-- Does the guard's `ask` reach you as a prompt in auto mode, or go to the classifier? Verified only headless (finding 18b).
+- Does the guard's `ask` reach you as a prompt in auto mode, or go to the classifier? Verified only headless (finding 19).
 - Does a GitHub-sourced install copy `lib/`, dotfiles and exec bits intact on Windows, and does `CLAUDE_PLUGIN_ROOT` then point at the cache?
 - Does a non-nightlight cwd's `CLAUDE.md` load in `-p` on a normal machine? It didn't in this container (finding 18).
 - Can a mid-run plugin update swap the version dir under a running runner? This only matters if the runner is packaged.
-
-Bugs found (pre-existing), all fixed in #143:
-
-- **Allowlist escape via `*/lib/`:** `Bash(bash */lib/stack-notes.sh:*)`, `*/lib/ensure-labels.sh`, `*/lib/github.sh slug` and `*/lib/merge-pr.sh` match any directory named `lib`. A task session can write `<target>/lib/stack-notes.sh` (Edit is allowed in `acceptEdits`) and run it with `bash <target>/lib/stack-notes.sh`, which runs arbitrary code. Anchoring the rules to nightlight's absolute path, or generating them at launch, closes it.
-- **Deny false positive:** `Bash(git merge*)` also denies `git merge-base`. It was hit in this run.
-- **Silent allowlist loss:** in an untrusted nightlight checkout, the project allow list is ignored with only a stderr warning. `overnight.sh` is safe because it passes `--settings`, but interactive `plan.sh` and the other scripts don't, so a fresh machine gets prompts the README doesn't explain.
 
 ## Sources
 
