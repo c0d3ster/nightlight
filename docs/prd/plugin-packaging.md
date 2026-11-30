@@ -20,7 +20,7 @@ Running overnight means cloning nightlight and running its scripts from the clon
 5. Overnight runs keep applying the deny list outright through `--settings`.
 6. A release reaches installed users through `claude plugin update` once `version` is bumped.
 7. On a machine with no checkout, `nightlight overnight <repo>` in a terminal, or `/nightlight:overnight <repo>` in a Claude session, runs the same overnight loop as a clone does today: one session per task, task PRs, housekeeping.
-8. A run started from a Claude session keeps going after that session closes.
+8. On Linux and macOS, a run started from a Claude session keeps going after that session closes.
 9. Nothing the runner writes lives in the plugin's install folder, so updates lose no logs, stats or settings.
 
 ## Non-goals
@@ -55,6 +55,7 @@ The install copies the whole repo root, so the runner's scripts, `lib/` and `for
 - Each skill registers `lib/guard.sh` in its frontmatter. Inside a plugin, `$CLAUDE_PLUGIN_ROOT` is the plugin root, so the hook runs `$CLAUDE_PLUGIN_ROOT/lib/guard.sh`.
 - The guard answers "ask" for any call matching the deny rules in `.claude/settings.json`, from the skill's first run to the end of the session. A missing guard or unreadable rules still block the call.
 - The agents carry no hooks.
+- In auto mode the "ask" may go to the auto-mode classifier instead of prompting you. That is accepted: auto mode already lets the classifier decide.
 
 ## Names
 
@@ -63,7 +64,7 @@ Skills are `/nightlight:<skill>` and agents `nightlight:<agent>`. Bare names kee
 ## Install and updates
 
 - **Users:** the two `claude plugin` commands from Goal 1. Third-party marketplaces don't auto-update by default, so the README tells users to run `claude plugin update nightlight@nightlight`.
-- **Contributors:** the scripts pass `--plugin-dir <checkout>`, so they always use the checkout's copy whatever is installed.
+- **Contributors:** the scripts pass `--plugin-dir <checkout>` and turn the installed `nightlight@nightlight` off for that session in the settings they pass, so they always use the checkout's copy whatever is installed.
 - **Versioning:** `version` in `plugin.json` is semver and bumps in every release, with a matching git tag.
 
 ## Runner
@@ -71,7 +72,7 @@ Skills are `/nightlight:<skill>` and agents `nightlight:<agent>`. Bare names kee
 The runner is the same `overnight.sh`, run from wherever nightlight lives: the plugin's install folder, or a clone.
 
 - **Entry points:** `bin/nightlight` is on the Bash tool's PATH in every Claude session. `/nightlight:setup` writes `~/.local/bin/nightlight`, a shim that looks up the current install folder with `claude plugin list --json` on every call, so a terminal, tmux or cron can run it and updates never break it.
-- **Starting from a session:** `/nightlight:overnight <repo> [flags]` starts the runner detached from the session, prints where the log is and how to stop it, and returns. Closing the session doesn't stop the run. A machine that sleeps still does, as today.
+- **Starting from a session:** on Linux and macOS, `/nightlight:overnight <repo> [flags]` starts the runner detached from the session, prints where the log is and how to stop it, and returns. Closing the session doesn't stop the run. A machine that sleeps still does, as today. On Windows Git Bash, which can't detach a process the same way, the skill prints the exact `nightlight overnight ...` command to run in a terminal instead.
 - **State:** `.env`, `logs/`, `stats/`, the per-repo lock and the Linear status ledger live in `${NIGHTLIGHT_STATE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nightlight}`, never in the install folder, which every update replaces.
 - **Rules:** the overnight workflow rules live in `rules/overnight.md` and reach every runner session through `--append-system-prompt-file`. A plugin's `CLAUDE.md` is never loaded. nightlight's own `CLAUDE.md` points to the file.
 - **Safety:** unchanged. The working folder is nightlight's own folder, never the target; the target comes in through `--add-dir`; `lib/settings.sh` builds the settings and they go in through `--settings`.
@@ -92,10 +93,10 @@ Open decision: none
 ### M2: Scripts load the checkout's plugin
 
 Status: todo
-`plan.sh`, `discover.sh`, `prd.sh`, `migrate.sh` and `tidy.sh` pass `--plugin-dir "$NL"` and type `/nightlight:<skill>`.
-Acceptance: each script opens its skill exactly once, both with the plugin installed from the marketplace and without it. A test asserts every script passes `--plugin-dir`.
+`plan.sh`, `discover.sh`, `prd.sh`, `migrate.sh` and `tidy.sh` pass `--plugin-dir "$NL"` and type `/nightlight:<skill>`. The settings they pass (`lib/settings.sh`) also set `enabledPlugins` to turn the installed `nightlight@nightlight` off for that session, so the checkout's copy loads even when the plugin is installed.
+Acceptance: each script opens its skill exactly once, from the checkout's copy, both with the plugin installed from the marketplace and without it. A test asserts every script passes `--plugin-dir` and that the generated settings turn `nightlight@nightlight` off. A normal session started afterwards still has the installed plugin enabled.
 Depends on: M1
-Open decision: what happens when the same plugin is installed and also passed with `--plugin-dir` (see Open questions). If the installed copy wins, this milestone stops and reports it.
+Open decision: none
 
 ### M3: Namespaced names everywhere
 
@@ -109,17 +110,17 @@ Open decision: none
 
 Status: todo
 README setup uses the two `claude plugin` commands, with a short contributor section for `--plugin-dir`. `install.sh` keeps only `--unlink`, so existing users can remove their links, for one release. The skills' `../../..` fallback is removed.
-Acceptance: on Windows Git Bash with no Developer Mode, installing from the marketplace and running `/nightlight:plan-tasks` from another repo works, and a `git merge` later in that session prompts. `bash install.sh --unlink` removes old links. `test/install.test.sh` covers `--unlink` only. `pnpm install-skills` is removed or points at the new commands.
+Acceptance: on Windows Git Bash with no Developer Mode, installing from the marketplace and running `/nightlight:plan-tasks` from another repo works, and in default mode a `git merge` later in that session prompts. `bash install.sh --unlink` removes old links. `test/install.test.sh` covers `--unlink` only. `pnpm install-skills` is removed or points at the new commands.
 Depends on: M3
 Open decision: none
 
 ### M5: First release
 
 Status: todo
-Sets `version` to the first release number, tags it, and documents the release step (bump `version`, tag, push) in the README. Ships last, after the runner milestones.
+Sets `version` to `1.0.0`, tags it `v1.0.0`, and documents the release step (bump `version`, tag, push) in the README. Ships last, after the runner milestones.
 Acceptance: on a second machine with no checkout, the Goal 1 commands install the tagged version, `CLAUDE_PLUGIN_ROOT` points at the plugin cache, and `lib/guard.sh` there keeps its exec bit. After a test bump on a branch marketplace, `claude plugin update nightlight@nightlight` picks up the new version, and `nightlight` in a terminal runs the new one.
 Depends on: M9
-Open decision: the first version number, `0.1.0` or `1.0.0`.
+Open decision: none
 
 ### M6: Runner state outside the install folder
 
@@ -148,14 +149,11 @@ Open decision: none
 ### M9: Start a run from a Claude session
 
 Status: todo
-Adds `/nightlight:overnight <repo> [flags]`, which starts `nightlight overnight` detached and reports the log path and how to stop it.
-Acceptance: starting a `--limit 1` run from a Claude session and closing the session right away still produces the task PR and housekeeping. Starting a second run on the same repo while one is active is refused by the existing lock. Checked on Linux, macOS and Windows Git Bash.
+Adds `/nightlight:overnight <repo> [flags]`, which starts `nightlight overnight` detached and reports the log path and how to stop it. On Windows Git Bash it prints the command to run in a terminal instead of detaching.
+Acceptance: starting a `--limit 1` run from a Claude session and closing the session right away still produces the task PR and housekeeping. Starting a second run on the same repo while one is active is refused by the existing lock. Checked on Linux and macOS. On Windows Git Bash the skill prints a command that, run in a terminal, starts the run.
 Depends on: M8
-Open decision: how to detach on Windows Git Bash, which has no `setsid`.
+Open decision: none
 
 ## Open questions
 
-1. When the plugin is installed and also passed with `--plugin-dir`, which copy loads? M2's test answers it; if the installed copy wins, the owner decides how the scripts handle it.
-2. In auto mode, does the guard's "ask" reach the user as a prompt, or go to the classifier? Checked in M4's interactive test. If it goes to the classifier, the owner decides whether that is acceptable.
-3. First version number (M5). Owner decides.
-4. Detaching on Windows Git Bash (M9). The M9 implementer proposes a method; the owner decides if it needs anything beyond Git Bash.
+None.
