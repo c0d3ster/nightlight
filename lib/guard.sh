@@ -6,18 +6,21 @@
 # and the hook stays on for the rest of the session once the skill has run.
 # Overnight runs don't use it: --settings applies the deny rules outright.
 #
+# The rules are nl_settings' (the project file plus the script-only denies),
+# so a skill session still asks before a force-push.
+#
 # Reads the hook's JSON on stdin; prints an ask decision when the call matches a
 # deny rule, nothing otherwise (the normal permission flow then decides). The
 # matching mirrors the rule text, like the settings rules themselves: a Bash
 # command is checked whole and per part of a chain (&&, ||, ;, |, newline), a
 # Read path by its basename, an MCP tool by name (case-insensitive).
 
-settings="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.claude/settings.json"
+source "$(dirname "${BASH_SOURCE[0]}")/settings.sh"
 input="$(cat)"
 tool="$(jq -r '.tool_name // empty' <<< "$input")"
 
 ask() {
-  jq -cn --arg r "nightlight flags this ($1, from its .claude/settings.json deny list)" \
+  jq -cn --arg r "nightlight flags this ($1, from its deny list)" \
     '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
   exit 0
 }
@@ -31,8 +34,8 @@ matches() {
   [[ "$text" == $pat ]]
 }
 
-mapfile -t rules < <(jq -r '.permissions.deny[]?' "$settings" 2>/dev/null)
-[[ ${#rules[@]} -gt 0 ]] || { echo "nightlight guard: can't read deny rules from $settings" >&2; exit 2; }
+mapfile -t rules < <(nl_settings 2>/dev/null | jq -r '.permissions.deny[]?')
+[[ ${#rules[@]} -gt 0 ]] || { echo "nightlight guard: can't read deny rules from nl_settings" >&2; exit 2; }
 
 case "$tool" in
   Bash)
