@@ -92,12 +92,16 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | `/plan-tasks`                        | `plan.sh`     | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/migrate-tasks --to github\|linear` | `migrate.sh`  | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
 | `/tidy-issues [--labels]`            | `tidy.sh`     | reviews open unlabeled GitHub issues                                                                                                             |
+| `/review-prs [overnight\|<pr>...]`   |               | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
 
-Every skill investigates first and asks before writing.
+Every skill investigates first and asks before writing, except `/review-prs` (below).
 
 - **Local mode:** the only writes are the task list and `docs/nightlight-meta.json`, through a small PR the skill merges once you've approved its content.
 - **GitHub and Linear mode:** the writes are issues and labels.
 - **`/write-prd`:** writes only the PRD, through a PR it merges once you've approved the draft.
+- **`/review-prs`:** restacks stale PRs (with `--force-with-lease`), pushes fixes to the PR branches, and replies to the review threads it handled without asking, then asks once before merging (pass `merge` to approve up front, `review-only` to write nothing). It never touches task state; the next housekeeping run archives what merged.
+
+**Reviewing PRs:** `/review-prs` covers every open PR by default, or `overnight [<date>]` for one run's. The skill is the orchestrator and owns the stack. It first restacks stale PRs (ones whose parent was rebase-merged but which were never rebased), so every PR's diff against its base is only its own work. Then it answers CodeRabbit and human review feedback, so the review doesn't repeat it. Next it runs the built-in `/code-review` on each PR, drops duplicates and checks the task's acceptance criteria itself. A `pr-fixer` fixes what's real, one PR at a time. Merging goes bottom-up through `lib/pr-review.sh merge`, which retargets and restacks the PRs above each one. Feedback from authors without write access, other than known review bots (`NIGHTLIGHT_REVIEW_BOTS`), is ignored.
 
 **Where tasks come from:** write a PRD with `/write-prd`, merge it, then run `/discover-tasks`.
 
@@ -105,7 +109,7 @@ Every skill investigates first and asks before writing.
 - **`--deep`:** also checks README claims against the code, TODOs and skipped tests, other plan and spec docs with how much is implemented, and whether PRD units are already built. Research docs are always opt-in; you pick them from a list.
 - **Two repos:** one PRD per repo, each listing only its own units and linking the other. A unit that waits on the other repo stays in Discovered until that work lands.
 
-The skills use two subagents, `task-scout` and `task-investigator`, which live in `.claude/agents/`.
+The skills use three subagents, `task-scout`, `task-investigator` and `pr-fixer`, which live in `.claude/agents/`.
 
 **Target repo**, in this order:
 
@@ -127,7 +131,7 @@ This is a stopgap until nightlight ships as a plugin.
 **Permissions outside nightlight:** skills can't ship permission rules, so each skill registers `lib/guard.sh` as a pre-tool-use hook. Once a skill has run, any call in that session that matches the deny rules in `.claude/settings.json` prompts you first, even if an allow rule or auto mode would have let it through. It asks rather than refuses, so you can still merge or push in the same session after `/discover-tasks`. Overnight runs don't rely on it: they apply the deny rules outright.
 
 - **Allowlist:** it doesn't carry over, because a hook can't pre-approve a call. Calls it would have allowed go to auto mode's classifier, or prompt you in other modes.
-- **Subagents:** not covered. A skill's hook doesn't reach the agents it dispatches, and nightlight's two agents only read.
+- **Subagents:** not covered. A skill's hook doesn't reach the agents it dispatches. `pr-fixer` commits and pushes to PR branches, under your session's permission mode; the other agents only read.
 - **Managed machines:** a managed `strictPluginOnlyCustomization` setting turns skill hooks off.
 
 ## Task sources
@@ -260,6 +264,7 @@ The denylist matches command text, so it's a guardrail, not a sandbox. It misses
 
 - The script only merges `chore/tasks-discover-*`, `chore/tasks-plan-*`, `chore/tasks-migrate-*` and `docs/prd-*` branches, and the allowlist only permits it for those.
 - Raw `gh api` merges and `git merge` stay denied.
+- `/review-prs` merges through `lib/pr-review.sh merge`, after you approve the merge plan. No allow rule covers it, so it prompts unless your mode allows it.
 - Overnight task and housekeeping PRs always wait for you.
 
 ## Prior art
