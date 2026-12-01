@@ -41,7 +41,8 @@ test_prefix_rules() {
 test_gh_api_rules() {
   asks Bash 'gh api -X DELETE repos/a/b/git/refs/heads/x'
   asks Bash 'gh api -X PUT repos/a/b/pulls/3/merge -f merge_method=rebase'
-  asks Bash 'gh api repos/a/b/contents/README.md'
+  asks Bash 'gh api -X PUT repos/a/b/contents/README.md -f message=x'
+  allowed Bash 'gh api repos/a/b/contents/README.md'
   allowed Bash "gh api 'repos/a/b/pulls?state=all&per_page=100'"
   allowed Bash 'gh api -X POST repos/a/b/issues/3/comments -F body=@f'
 }

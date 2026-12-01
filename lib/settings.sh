@@ -14,10 +14,12 @@
 #   checkout can still push a rebased branch.
 # Passed with --settings, the allowlist also holds in an untrusted checkout,
 # where Claude Code ignores a project file's allow rules.
+source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
+
 nl_settings() {
   local nl nlw t self=false
   nl="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-  nlw="$(cd "$nl" && { pwd -W 2>/dev/null || pwd -P; })"
+  nlw="$(nl_abspath "$nl")"
   for t; do
     [[ "$t" == -* ]] && continue
     t="$(cd "$t" 2>/dev/null && pwd -P)" || continue
