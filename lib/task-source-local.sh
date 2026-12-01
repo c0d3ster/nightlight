@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local task source: tasks live in the target repo's TASKS.md. Sourced by
-# overnight.sh's run_repo(); see docs/plans/multi-task-source.md Phase 1.2 for
+# overnight.sh's run_repo(); see docs/prd/task-sources.md ("Switch and contract") for
 # the ts_* contract every task-source module implements.
 
 # --stop-after compares ids numerically; local ids are plain integers.
@@ -98,7 +98,7 @@ ts_find_related() {
   return 0
 }
 
-# Optional grouping hooks (docs/plans/multi-task-source.md 2.6): this source
+# Optional grouping hooks (docs/prd/task-sources.md, "Switch and contract"): this source
 # has no milestone object, so both are no-ops. Callers need no declare -F guard.
 ts_ensure_group() { return 0; }
 ts_close_group() { return 0; }
