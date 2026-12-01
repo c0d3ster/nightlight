@@ -47,7 +47,9 @@ set -a; source .env; set +a
 command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
 source lib/task-source.sh
 source lib/settings.sh
-NL="$(pwd -P)"
+# The C:/ form on Windows: prompts name nightlight's scripts by this path, and
+# Claude Code's path checks reject /c/ paths.
+NL="$(nl_abspath .)"
 
 REPO=""
 STOP_AFTER=""
@@ -77,6 +79,9 @@ done
 # (no -p/--print) are left alone.
 ACTIVE_REPO_PATH=""
 LOCK_FILE=""
+# Per-repo scratch dir, a second --add-dir: sessions write PR bodies and logs
+# here, since /tmp and the target's .git/ both fail their permission checks.
+NL_SCRATCH=""
 
 is_windows() {
   case "$(uname -s)" in
@@ -201,6 +206,8 @@ release_lock() {
 
 end_repo() {
   ACTIVE_REPO_PATH=""
+  [[ -z "$NL_SCRATCH" ]] || rm -rf "$NL_SCRATCH"
+  NL_SCRATCH=""
   release_lock
 }
 
@@ -297,6 +304,7 @@ on_exit() {
     kill_repo_claude "$ACTIVE_REPO_PATH"
     ACTIVE_REPO_PATH=""
   fi
+  [[ -z "$NL_SCRATCH" ]] || rm -rf "$NL_SCRATCH"
   release_lock
 }
 
@@ -873,6 +881,11 @@ check_rate_limit_block() {
 dispatch() {
   local prompt="$1" repo_path="$2" raw_log="$3" readable_log="$4" errlog="$5" run_log="${6:-/dev/null}"
   local pause_retries=0 claude_status=0
+  # Shapes that headless permission checks reject: /c/ or /tmp paths, a cd
+  # chained with git, shell variables, and writes under .git/.
+  prompt+="
+
+Shell: the target repo is $repo_path. Write every path in commands exactly in that form, never /c/... or /tmp. Make your first Bash call a bare \`cd $repo_path\` on its own, then run git and package commands without a path or -C; never chain cd with other commands, and never put paths or commands in shell variables. Scratch files (PR bodies, test output) go in $NL_SCRATCH, never in .git/ or /tmp."
 
   while true; do
     DISPATCH_TMP_RAW="$(mktemp)"
@@ -882,7 +895,7 @@ dispatch() {
     # stack-notes entry, retry notes) ("Argument list too long").
     printf '%s' "$prompt" \
       | claude \
-      --add-dir "$repo_path" \
+      --add-dir "$repo_path" "$NL_SCRATCH" \
       --model "$NL_MODEL" \
       --permission-mode acceptEdits \
       --settings "$(nl_settings "$repo_path")" \
@@ -1118,6 +1131,7 @@ run_repo() {
 
   acquire_lock "$repo_path" "$name" || return 1
   ACTIVE_REPO_PATH="$repo_path"
+  NL_SCRATCH="$(nl_abspath "$(mktemp -d)")" || { echo "error: can't create a scratch dir"; end_repo; return 1; }
 
   echo "=== $name ==="
   # gh rejects labels that don't exist: create the nl:* set once so no prompt has to.
@@ -1374,7 +1388,8 @@ $task_result"
   # sessions are done, so nothing changes under it).
   local notes_dir=""
   if [[ "$TASK_SOURCE" != local ]]; then
-    notes_dir="$(mktemp -d)"
+    notes_dir="$NL_SCRATCH/notes"
+    mkdir -p "$notes_dir"
     ts_stack_notes_export "$repo_path" "$notes_dir" || echo "warn: couldn't export tracker stack notes, the sweep will see none"
   fi
   local housekeeping_prompt; housekeeping_prompt="$(build_housekeeping_prompt "$run_summary" "$skipped_summary" "$run_num" "$ran_keep_args" "$notes_dir")"
@@ -1386,7 +1401,6 @@ $task_result"
   update_stats "$name" "$DISPATCH_TMP_RAW"
   accumulate_session
   rm -f "$DISPATCH_TMP_RAW"
-  [[ -z "$notes_dir" ]] || rm -rf "$notes_dir"
 
   local tasks_json; tasks_json="$(printf '%s\n' "${session_task_entries[@]}" | jq -s '.')"
   record_session_totals "$name" "$session_calls" "$session_cost" "$session_duration" "$session_turns" "$session_cache_read" "$session_cache_creation" "$session_input" "$session_output" "$tasks_json"
