@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GitHub Issues task source: tasks are open issues carrying an nl:* section
-# label. Sourced by overnight.sh's run_repo(); see docs/plans/multi-task-source.md
-# Phase 2 for the design and the ts_* contract in Phase 1.2.
+# label. Sourced by overnight.sh's run_repo(); see docs/prd/task-sources.md
+# ("GitHub") for the design and the ts_* contract in "Switch and contract".
 
 # Every GitHub call is REST (lib/github.sh): GraphQL is blocked in cloud sessions.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/github.sh"
@@ -251,7 +251,7 @@ ts_close_group() {
   return 0
 }
 
-# ---- Stack notes held by the tracker (docs/plans/multi-task-source.md 2.7) ----
+# ---- Stack notes held by the tracker (docs/prd/task-sources.md, "Housekeeping") ----
 # One tracking issue per non-solo stack, titled "stack-notes: <stack>" and
 # labelled nl:stack-notes (no section label, so it is never dispatched or
 # counted). Each task appends its entry as one comment. A finished stack's issue

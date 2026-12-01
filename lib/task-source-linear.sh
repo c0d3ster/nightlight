@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linear task source: tasks are open issues on one team carrying an nl:* section
-# label. Sourced by overnight.sh's run_repo(); see docs/plans/multi-task-source.md
-# Phase 3 for the design and the ts_* contract in Phase 1.2. Needs LINEAR_API_KEY
+# label. Sourced by overnight.sh's run_repo(); see docs/prd/task-sources.md
+# ("Linear") for the design and the ts_* contract in "Switch and contract". Needs LINEAR_API_KEY
 # (resolved with env_get in lib/env.sh) and TS_LINEAR_TEAM_ID (team key like ENG, or a team UUID).
 
 # Ids are Linear identifiers (ENG-142), so --stop-after is rejected.
@@ -279,7 +279,7 @@ ts_linear_ledger_prune() {
   done < <(jq -r 'keys[]' "$ledger")
 }
 
-# Optional grouping hooks (docs/plans/multi-task-source.md 2.6). A Linear
+# Optional grouping hooks (docs/prd/task-sources.md, "Linear"). A Linear
 # milestone lives inside a Project and is created only by /plan-tasks through
 # the MCP tools (save_project, save_milestone, save_issue), so the shell side
 # has nothing to do: both stay no-ops, and callers need no declare -F guard.
@@ -288,7 +288,7 @@ ts_linear_ledger_prune() {
 ts_ensure_group() { return 0; }
 ts_close_group() { return 0; }
 
-# ---- Stack notes held by the tracker (docs/plans/multi-task-source.md 2.7) ----
+# ---- Stack notes held by the tracker (docs/prd/task-sources.md, "Housekeeping") ----
 # One Linear document per non-solo stack, titled "stack-notes: <stack>", attached
 # to the stack's project (found through its milestone, see /plan-tasks) or, with
 # no project, to the team. Each task appends its entry with save_document's
