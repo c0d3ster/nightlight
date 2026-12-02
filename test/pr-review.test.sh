@@ -27,9 +27,11 @@ setup_stack() {
   { pr 5 c main; pr 3 b a; pr 2 a main; } | jq -s . > "$TMP/open.json"; route "$OPEN" "$TMP/open.json"
 }
 # rebase_merge <branch>: what GitHub's rebase merge does to origin main.
+# A later committer date keeps the new SHAs distinct: within the same second
+# as the originals, a cherry-pick onto the same parent reproduces them exactly.
 rebase_merge() {
   git -C "$C" checkout -q main && git -C "$C" pull -q origin main
-  git -C "$C" cherry-pick "main..origin/$1" >/dev/null && git -C "$C" push -q origin main
+  GIT_COMMITTER_DATE="@$(( $(date +%s) + 60 )) +0000" git -C "$C" cherry-pick "main..origin/$1" >/dev/null && git -C "$C" push -q origin main
 }
 
 test_list_orders_stacks() {
