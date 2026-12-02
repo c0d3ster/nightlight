@@ -6,7 +6,7 @@ source "$NL/lib/task-source.sh"
 source "$NL/lib/task-source-github.sh"
 for fn in task_branch_token find_orphan_branches load_task_prs find_task_pr resolve_base_branch stack_branch_is_live \
   gh_prompt_prs gh_prompt_pr_create build_task_prompt build_housekeeping_prompt \
-  build_housekeeping_prompt_github build_housekeeping_prompt_linear; do
+  build_housekeeping_prompt_github build_housekeeping_prompt_linear out_of_scope only_order dry_run_repo; do
   eval "$(sed -n "/^$fn() {/,/^}/p" "$NL/overnight.sh")"
   declare -F "$fn" >/dev/null || { echo "can't load $fn from overnight.sh"; exit 1; }
 done
@@ -42,7 +42,7 @@ test_find_task_pr_real_pages() {
   TASK_PR_CACHE="" TS_NUMERIC_IDS=1
   jq '.[0:50]' "$GH_STUB_FIXTURES/nl-pulls-all.json" > "$TMP/a.json"; jq '.[50:]' "$GH_STUB_FIXTURES/nl-pulls-all.json" > "$TMP/b.json"
   pulls "$TMP/a.json" "$TMP/b.json"
-  local id n; read -r id n < <(jq -r '[.[] | select(.head.ref | test("^overnight/.*-t[0-9]+-")) | select(.merged_at)] | last | "\(.head.ref | capture("-t(?<n>[0-9]+)-").n) \(.number)"' "$GH_STUB_FIXTURES/nl-pulls-all.json")
+  local id n; read -r id n < <(jq -r '[.[] | select(.head.ref | test("^overnight/.*-t[0-9]+-")) | select(.merged_at)] | last | "\(.head.ref | capture("-t(?<n>[0-9]+)-").n) \(.number)"' "$GH_STUB_FIXTURES/nl-pulls-all.json" | tr -d '\r')
   TS_NUMERIC_IDS=0; eq "$(find_task_pr x "$id")" "merged #$n" "a merged task PR on the second page"
 }
 test_orphans_and_live() {
@@ -67,6 +67,39 @@ test_resolve_base_branch() {
   eq "$(resolve_base_branch "$c" s main map $'## x\nBranch: prior' 2>"$TMP/e")" main "merged: re-root"
   has "$(cat "$TMP/e")" "already merged into main"
   map[s]=same-run; eq "$(resolve_base_branch "$c" s main map)" same-run
+}
+
+test_only_order() {
+  TASK_SOURCE=local
+  local -a r=($'3	solo	f3' $'4	auth	f4' $'5	auth	f5' $'6	solo	f6')
+  ONLY='6, #3'; eq "$(only_order "${r[@]}")" $'6	solo	f6
+3	solo	f3' "listed order, # and spaces ignored"
+  ONLY='4,5,99,4'; eq "$(only_order "${r[@]}" 2>"$TMP/e")" $'4	auth	f4
+5	auth	f5' "unknown and repeated ids dropped"
+  has "$(cat "$TMP/e")" "99 is not an open task"
+  ONLY='5,4'; only_order "${r[@]}" > "$TMP/o" 2>"$TMP/e" && fail "stack listed out of order"
+  has "$(cat "$TMP/e")" "list 4 before it"; eq "$(cat "$TMP/o")" "" "nothing printed on failure"
+  ONLY='5'; only_order "${r[@]}" >/dev/null 2>&1 && fail "open unlisted predecessor, local"
+  TASK_SOURCE=github TS_NUMERIC_IDS=1 TASK_PR_CACHE=""
+  jq -n --arg p "$P" '[{number: 8, state: "open", merged_at: null, head: {ref: "\($p)-i4-a"}}]' > "$TMP/p.json"; pulls "$TMP/p.json"
+  eq "$(only_order "${r[@]}")" $'5	auth	f5' "predecessor with a PR is done for dispatch"
+  TASK_SOURCE=linear ONLY='eng-2'; eq "$(only_order $'ENG-2	solo	f')" $'ENG-2	solo	f' "ids match case-insensitively"
+}
+test_dry_run_local() {
+  local c; c="$(make_repo acme/app)"
+  source "$NL/lib/task-source-local.sh"; TASK_SOURCE=local STACK="" STOP_AFTER="" LIMIT="" ONLY=""
+  printf '%s
+' '## Agent-Ready' '' '- [ ] #3 [stack: solo] **Fix login** - soon' '- [ ] #4 [stack: auth] Add rate limit' '  - sub'     '- [ ] #5 Second auth' '' '## Decisions (human only)' '- [ ] #9 decide' > "$c/TASKS.md"
+  eq "$(dry_run_repo "$c" app)" $'app	3	solo	Fix login - soon
+app	4	auth	Add rate limit
+app	5	auth	Second auth'
+  ONLY='4,5,3' LIMIT=2; eq "$(dry_run_repo "$c" app)" $'app	4	auth	Add rate limit
+app	5	auth	Second auth' "--only order, then --limit"
+  ONLY='' LIMIT='' STACK=auth; eq "$(dry_run_repo "$c" app | cut -f2 | tr '
+' ' ')" "4 5 " "--stack"
+  eq "$(git -C "$c" status --porcelain)" "?? TASKS.md" "repo untouched"
+  printf '%s\n' '' '## Discovered' '- [ ] Try caching' >> "$c/TASKS.md"
+  STACK=''; dry_run_repo "$c" app >/dev/null 2>"$TMP/e"; has "$(cat "$TMP/e")" "unplanned: app has 1 Discovered item(s)"
 }
 
 no_graphql() { [[ ! "$1" =~ gh\ (issue|pr|label|repo)\ (view|list|create|edit|close|comment|merge) ]] || fail "GraphQL gh command in prompt: ${BASH_REMATCH[0]}"; }
