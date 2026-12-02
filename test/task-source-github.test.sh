@@ -142,10 +142,10 @@ test_write_instructions_are_rest() {
 test_stats_counts() {
   setup
   printf '[%s,%s]' "$(issue 1 0 nl:agent-ready nl:overnight)" "$(issue 2 0 nl:agent-ready)" > "$TMP/ar.json"
-  printf '[%s]' "$(issue 3 0 nl:verify)" > "$TMP/v.json"; printf '[%s]' "$(issue 1 0 nl:agent-ready nl:overnight)" > "$TMP/o.json"
+  printf '[%s,%s]' "$(issue 3 0 nl:verify)" "$(issue 4 0 nl:verify | jq -c '.state_reason = "not_planned"')" > "$TMP/v.json"; printf '[%s]' "$(issue 1 0 nl:agent-ready nl:overnight)" > "$TMP/o.json"
   iss closed nl:agent-ready "$TMP/ar.json"; iss closed nl:verify "$TMP/v.json"; iss closed nl:research "$(empty)"
   iss closed nl:overnight "$TMP/o.json"; iss open nl:blocked fx-issues-stack-notes.json
-  eq "$(ts_stats_counts /nowhere)" "1 2 1" "overnight, manual, blocked"
+  eq "$(ts_stats_counts /nowhere)" "1 2 1" "overnight, manual (not-planned closes excluded), blocked"
 }
 test_resolve_repo() {
   TS_GITHUB_REPO="" TS_LABELS_JSON='{}'
