@@ -42,7 +42,7 @@ Every script has a `pnpm` alias that takes the same args.
 | `./prd.sh <repo> [topic]`                  | `pnpm prd`            | draft a PRD in `docs/prd/` with you, then open and merge a PR                                              |
 | `./plan.sh [repo]`                         | `pnpm plan`           | break tasks down, number them, assign stacks                                                               |
 | `./overnight.sh [repo] [flags]`            | `pnpm overnight`      | the unattended run                                                                                         |
-| `./nightlight.sh [repo] [--deep] [flags]`  | `pnpm nightlight`     | discover, plan and overnight chained, with a `[y/N]` before overnight                                      |
+| `./nightlight.sh [repo...] [step]`         | `pnpm nightlight`     | the whole flow in one session: `/nightlight` (below)                                                       |
 | `./migrate.sh <repo> --to github\|linear`  | `pnpm migrate`        | move `TASKS.md` into issues, or adopt existing issues                                                      |
 | `./tidy.sh <repo> [--labels\|--no-labels]` | `pnpm tidy`           | close shipped or stale GitHub issues; `--labels` labels the rest                                           |
 | `./stats.sh [repo]`                        | `pnpm stats`          | cost, time and task totals                                                                                 |
@@ -50,8 +50,8 @@ Every script has a `pnpm` alias that takes the same args.
 | `bash test/run.sh`                         | `pnpm test`           | the test suite (bash, a `gh` stub, no network; CI runs it on every PR)                                     |
 
 - **Repo argument:** a bare name resolves against `PROJECT_REPOS_DIR`. A path, including `.`, is read from where you run the script, so `<nightlight>/overnight.sh .` works from inside any repo. With no repo, `discover`, `plan`, `overnight` and `nightlight` cover every repo under `PROJECT_REPOS_DIR` with work to do.
-- **Latest rules:** `prd`, `discover`, `plan`, `overnight`, `migrate` and `tidy` pull nightlight first.
-- **Interactive scripts:** `prd`, `discover`, `plan`, `migrate` and `tidy` open a normal session with the skill already typed in, and write nothing until you approve.
+- **Latest rules:** `prd`, `discover`, `plan`, `overnight`, `nightlight`, `migrate` and `tidy` pull nightlight first.
+- **Interactive scripts:** `prd`, `discover`, `plan`, `nightlight`, `migrate` and `tidy` open a normal session with the skill already typed in, and write nothing until you approve.
 
 ```bash
 ./prd.sh some-repo lead map # optional: draft a PRD in docs/prd/
@@ -68,13 +68,17 @@ Overnight is a script, not a skill: it runs for hours and launches its own sessi
 ./overnight.sh some-repo --stop-after 27     # through task #27
 ./overnight.sh some-repo --limit 3           # dispatch 3 tasks
 ./overnight.sh some-repo --stack auth        # only [stack: auth]
+./overnight.sh some-repo --only 31,27,40     # just these, in this order
+./overnight.sh --dry-run                     # print what would dispatch, change nothing
 ./overnight.sh some-repo --extra-instructions "check the migration is reversible"
 ./overnight.sh some-repo --force             # kill leftover sessions, take a stale lock
 ```
 
 - `--stop-after N` takes a task number, not a count. Tasks still run in order, so it marks where to stop.
 - `--limit N` counts dispatched tasks, however each one ends.
-- **One repo only:** `--stop-after`, `--stack`, `--extra-instructions` and `--override-prompt` need a single repo. `--limit` and `--force` apply per repo.
+- `--only` refuses to run a stacked task ahead of an open earlier task in its stack, since it would build without that work.
+- `--dry-run` applies every filter and existing-PR skip, then prints `<repo> <id> <stack> <title>` per task. No lock, checkout or dispatch.
+- **One repo only:** `--stop-after`, `--stack`, `--only`, `--extra-instructions` and `--override-prompt` need a single repo. `--limit`, `--dry-run` and `--force` apply per repo.
 - `--override-prompt "<text>"` runs one bare session with no task loop or housekeeping.
 - **Stopping:** Ctrl+C stops the run and kills its sessions. Closing the window on Windows doesn't, and the next run refuses to start until you pass `--force`.
 - **Usage limits:** if the five-hour usage window runs out, the run sleeps until it resets and retries, up to 3 times per task. A weekly limit counts as a failure.
@@ -85,16 +89,25 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 
 ## Skills
 
-| Skill                                | Script        | What it does                                                                                                                                     |
-| ------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/write-prd [repo] <topic>`          | `prd.sh`      | drafts a PRD in `docs/prd/` with you, then opens and merges a PR for it                                                                          |
-| `/discover-tasks [--deep]`           | `discover.sh` | proposes task candidates                                                                                                                         |
-| `/plan-tasks`                        | `plan.sh`     | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
-| `/migrate-tasks --to github\|linear` | `migrate.sh`  | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
-| `/tidy-issues [--labels]`            | `tidy.sh`     | reviews open unlabeled GitHub issues                                                                                                             |
-| `/review-prs [overnight\|<pr>...]`   |               | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
+| Skill                                | Script          | What it does                                                                                                                                     |
+| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/nightlight [repo...] [step]`       | `nightlight.sh` | runs the whole flow, below                                                                                                                       |
+| `/write-prd [repo] <topic>`          | `prd.sh`        | drafts a PRD in `docs/prd/` with you, then opens and merges a PR for it                                                                          |
+| `/discover-tasks [--deep]`           | `discover.sh`   | proposes task candidates                                                                                                                         |
+| `/plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
+| `/migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
+| `/tidy-issues [--labels]`            | `tidy.sh`       | reviews open unlabeled GitHub issues                                                                                                             |
+| `/review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
 
 Every skill investigates first and asks before writing, except `/review-prs` (below).
+
+**`/nightlight`** is the one to start with. It migrates repos that have never used nightlight (no `docs/nightlight-meta.json`), shows each repo's ready and unplanned counts, then asks where to start:
+
+- **discover:** runs `/discover-tasks`, then `/plan-tasks`, then execute, with no questions in between.
+- **plan:** runs `/plan-tasks`, then asks whether to execute just the work it planned or the highest-priority work overall.
+- **execute:** goes straight to ranking.
+
+To rank, it reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it runs `overnight.sh <repo> --only <ids>` per repo, or prints that command for a terminal. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
 
 - **Local mode:** the only writes are the task list and `docs/nightlight-meta.json`, through a small PR the skill merges once you've approved its content.
 - **GitHub and Linear mode:** the writes are issues and labels.
