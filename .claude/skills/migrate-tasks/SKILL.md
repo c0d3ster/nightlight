@@ -42,7 +42,7 @@ Args are `--to github` or `--to linear`, plus the target repo when none is attac
 
 ## Phase 3: review existing unlabeled issues
 
-Read `<nl>/.claude/skills/tidy-issues/SKILL.md` and follow its steps with labels on (`--labels`), since this repo is moving to the GitHub source. Labeling stays per-item approval-gated; never bulk-label. Exclude the issues Phase 2 just created. The gate in its step 3 applies: I can skip the review entirely.
+Read `<nl>/.claude/skills/tidy-issues/SKILL.md` and follow its steps with labels on (`--labels`), since this repo is moving to the GitHub source. Review the unlabeled group only: skip the queued group, since this run is what queues issues. Labeling stays per-item approval-gated; never bulk-label. Exclude the issues Phase 2 just created. The gate in its step 3 applies: I can skip the review entirely.
 
 ## Phase 4: flip the source
 

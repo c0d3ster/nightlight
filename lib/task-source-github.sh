@@ -301,7 +301,8 @@ ts_stack_notes_write_instructions() {
 
 # Counts for stats.sh: prints "<overnight> <manual> <blocked>". overnight =
 # closed issues labelled nl:overnight; manual = closed issues with a section
-# label but no nl:overnight; blocked = open issues labelled nl:blocked.
+# label but no nl:overnight, minus ones closed as not planned (tidy's stale
+# closes); blocked = open issues labelled nl:blocked.
 ts_stats_counts() {
   local repo_path="$1"
   ts_gh_resolve_repo "$repo_path" || return 1
@@ -319,5 +320,6 @@ ts_stats_counts() {
   jq -rs --arg o "$overnight_label" --argjson b "$blocked" '
     (add // []) | unique_by(.number) as $all
     | ($all | map(select([.labels[].name] | index($o))) | length) as $ov
-    | "\($ov) \(($all | length) - $ov) \($b)"' <<< "$closed"
+    | ($all | map(select(([.labels[].name] | index($o) | not) and .state_reason != "not_planned")) | length) as $man
+    | "\($ov) \($man) \($b)"' <<< "$closed"
 }

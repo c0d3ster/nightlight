@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # usage: pnpm tidy <repo> [--labels | --no-labels] — opens an interactive,
-#   approval-gated session that reviews one repo's open, unlabeled GitHub issues
-#   against its code and merged PRs, then links and closes the ones that shipped
-#   or went stale. Works on any repo, whatever its task source. A repo argument
+#   approval-gated session that reviews one repo's open GitHub issues (unlabeled
+#   ones and queued nl:* task issues) against its code and merged PRs, then links
+#   and closes the ones that shipped, in or outside nightlight, or went stale. Works on any repo, whatever its task source. A repo argument
 #   is required (no no-arg fan-out).
 #   Labeling issues into nl:* sections only makes sense when the repo's
 #   docs/nightlight-meta.json has taskSource "github", so that is the default;
