@@ -20,6 +20,14 @@
 #                          each repo (first N tasks in each, in file order).
 #   --stack <name>        only work tasks annotated [stack: <name>], skip every
 #                          other stack this run.
+#   --only <id,id,...>    only work these tasks, in this order (the /nightlight
+#                          skill's approved order). A stacked task listed
+#                          before an open earlier task of its stack (one with
+#                          no PR yet) stops the run before anything dispatches.
+#   --dry-run             print the tasks a run would dispatch, in order, as
+#                          "<repo>\t<id>\t<stack>\t<title>" lines, after every
+#                          filter above and existing-PR skips. No lock,
+#                          checkout, pull, or dispatch. Works without a repo.
 #   --extra-instructions "<text>"
 #                          append arbitrary free-form instructions to every
 #                          task dispatched this run.
@@ -55,6 +63,8 @@ REPO=""
 STOP_AFTER=""
 LIMIT=""
 STACK=""
+ONLY=""
+DRY_RUN=0
 EXTRA_INSTRUCTIONS=""
 OVERRIDE_PROMPT=""
 FORCE=0
@@ -64,6 +74,8 @@ while [[ $# -gt 0 ]]; do
     --stop-after) STOP_AFTER="$2"; shift 2 ;;
     --limit) LIMIT="$2"; shift 2 ;;
     --stack) STACK="$2"; shift 2 ;;
+    --only) ONLY="$2"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
     --extra-instructions) EXTRA_INSTRUCTIONS="$2"; shift 2 ;;
     --override-prompt) OVERRIDE_PROMPT="$2"; shift 2 ;;
     --force) FORCE=1; shift ;;
@@ -1091,6 +1103,83 @@ record_session_totals() {
   echo "=== $name: this run cost \$$cost across $calls subprocess call(s), $turns turns, $cache_read cache-read tokens ==="
 }
 
+# Why task $1 (stack $2) is out of this run's scope once $3 tasks were
+# attempted, as the rest of its skipped-summary line, or nothing.
+out_of_scope() {
+  if [[ -n "$STACK" && "$2" != "$STACK" ]]; then echo " [stack: $2]: out of scope this run (--stack $STACK)"
+  elif [[ -n "$STOP_AFTER" && "$1" -gt "$STOP_AFTER" ]]; then echo ": out of scope this run (--stop-after $STOP_AFTER)"
+  elif [[ -n "$LIMIT" && "$3" -ge "$LIMIT" ]]; then echo ": out of scope this run (--limit $LIMIT reached)"
+  fi
+}
+
+# --only: prints the "<id>\t<stack>\t<file>" records given as args (dispatch
+# order) for the ids in $ONLY, in $ONLY's order. A listed id with no open task
+# is warned about and dropped. Fails, printing nothing, when a stacked task
+# comes before an open earlier task of its stack that has no PR yet: it would
+# build without that task's work.
+only_order() {
+  local -a recs=("$@") want=() out=()
+  local -A rec_of=() idx_of=() pos_of=()
+  local i id rid stack rstack
+  for i in "${!recs[@]}"; do
+    IFS=$'\t' read -r rid _ <<< "${recs[i]}"
+    rec_of[${rid^^}]="${recs[i]}"; idx_of[${rid^^}]=$i
+  done
+  IFS=', ' read -r -a want <<< "${ONLY//#/}"
+  for id in "${want[@]}"; do
+    id="${id^^}"
+    [[ -n "$id" && -z "${pos_of[$id]:-}" ]] || continue
+    [[ -n "${rec_of[$id]:-}" ]] || { echo "warn: --only: $id is not an open task here, skipping it" >&2; continue; }
+    pos_of[$id]=${#out[@]}; out+=("${rec_of[$id]}")
+  done
+  for i in "${!out[@]}"; do
+    IFS=$'\t' read -r id stack _ <<< "${out[i]}"; id="${id^^}"
+    [[ "$stack" != solo ]] || continue
+    local j
+    for ((j = 0; j < ${idx_of[$id]}; j++)); do
+      IFS=$'\t' read -r rid rstack _ <<< "${recs[j]}"; rid="${rid^^}"
+      [[ "$rstack" == "$stack" ]] || continue
+      [[ -n "${pos_of[$rid]:-}" && ${pos_of[$rid]} -lt $i ]] && continue
+      [[ -z "${pos_of[$rid]:-}" && "$TASK_SOURCE" != local && -n "$(find_task_pr "" "$rid" 2>/dev/null)" ]] && continue
+      echo "error: --only: $id is in stack '$stack' after open task $rid; list $rid before it" >&2
+      return 1
+    done
+  done
+  [[ ${#out[@]} -eq 0 ]] || printf '%s\n' "${out[@]}"
+}
+
+# --dry-run: prints what run_repo would dispatch for repo $1 (named $2), one
+# "<repo>\t<id>\t<stack>\t<title>" line per task, without touching the repo.
+dry_run_repo() {
+  local repo_path="$1" name="$2" blockdir rec num stack blockfile pr n=0
+  local -a recs=()
+  blockdir="$(mktemp -d)"
+  while IFS=$'\t' read -r num stack blockfile; do
+    recs+=("$num"$'\t'"$stack"$'\t'"$blockfile")
+  done < <(ts_list_tasks "$repo_path" "$blockdir")
+  GH_REPO_SLUG="$(gh_slug "$repo_path" 2>/dev/null)" || GH_REPO_SLUG=""
+  TASK_PR_CACHE=""
+  [[ "$TASK_SOURCE" == local ]] || load_task_prs || true
+  if [[ -n "$ONLY" && ${#recs[@]} -gt 0 ]]; then
+    local kept; kept="$(only_order "${recs[@]}")" || { rm -rf "$blockdir"; return 1; }
+    recs=(); [[ -z "$kept" ]] || mapfile -t recs <<< "$kept"
+  fi
+  for rec in "${recs[@]}"; do
+    IFS=$'\t' read -r num stack blockfile <<< "$rec"
+    [[ -z "$(out_of_scope "$num" "$stack" "$n")" ]] || continue
+    if [[ "$TASK_SOURCE" != local ]]; then
+      pr="$(find_task_pr "$repo_path" "$num")" || { echo "warn: $name: can't list PRs, a run would skip $num" >&2; continue; }
+      [[ -z "$pr" ]] || { echo "skip: $name $num already has a PR ($pr)" >&2; continue; }
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$name" "$num" "$stack" \
+      "$(sed -E '1!d; s/^- \[ \] #?[^ ]+ (\[stack: [^]]+\] )?//; s/\*\*//g' "$blockfile" | cut -c1-120)"
+    n=$((n+1))
+  done
+  rm -rf "$blockdir"
+  local discovered; discovered="$(ts_discovered_count "$repo_path" 2>/dev/null)" || discovered=0
+  [[ "${discovered:-0}" -eq 0 ]] || echo "unplanned: $name has $discovered Discovered item(s) needing planning" >&2
+}
+
 # Linear status ledger for this run_repo() call (see ts_linear_move).
 LINEAR_LEDGER=""
 
@@ -1128,6 +1217,7 @@ run_repo() {
   local elig=0; ts_is_eligible "$repo_path" || elig=$?
   [[ $elig -ne 1 ]] || { echo "skip: $name (no open tasks)"; return 0; }
   [[ $elig -eq 0 ]] || { echo "error: $name: task source lookup failed (see above); skipping"; return 1; }
+  if [[ "$DRY_RUN" == 1 ]]; then dry_run_repo "$repo_path" "$name"; return; fi
 
   acquire_lock "$repo_path" "$name" || return 1
   ACTIVE_REPO_PATH="$repo_path"
@@ -1189,6 +1279,12 @@ run_repo() {
   TASK_PR_CACHE=""
   [[ "$TASK_SOURCE" == local ]] || load_task_prs || true
 
+  if [[ -n "$ONLY" ]]; then
+    local kept; kept="$(only_order "${task_records[@]}")" || { rm -rf "$blockdir"; end_repo; return 1; }
+    task_records=(); [[ -z "$kept" ]] || mapfile -t task_records <<< "$kept"
+    [[ ${#task_records[@]} -gt 0 ]] || { echo "skip: $name (none of the --only tasks are open)"; rm -rf "$blockdir"; end_repo; return 0; }
+  fi
+
   if [[ "$TASK_SOURCE" == linear ]]; then
     LINEAR_LEDGER="logs/$name/status-ledger.json"
     ts_linear_ledger_prune "$LINEAR_LEDGER"
@@ -1238,19 +1334,10 @@ run_repo() {
   for rec in "${task_records[@]}"; do
     IFS=$'\t' read -r num stack blockfile <<< "$rec"
 
-    if [[ -n "$STACK" && "$stack" != "$STACK" ]]; then
+    local why; why="$(out_of_scope "$num" "$stack" "$attempted")"
+    if [[ -n "$why" ]]; then
       skipped_summary="$skipped_summary
-- #$num [stack: $stack]: out of scope this run (--stack $STACK)"
-      continue
-    fi
-    if [[ -n "$STOP_AFTER" && "$num" -gt "$STOP_AFTER" ]]; then
-      skipped_summary="$skipped_summary
-- #$num: out of scope this run (--stop-after $STOP_AFTER)"
-      continue
-    fi
-    if [[ -n "$LIMIT" && "$attempted" -ge "$LIMIT" ]]; then
-      skipped_summary="$skipped_summary
-- #$num: out of scope this run (--limit $LIMIT reached)"
+- #$num$why"
       continue
     fi
 
@@ -1416,7 +1503,7 @@ if [[ -n "$REPO" ]]; then
   TARGET="$(nl_resolve_repo "$REPO")" || exit 1
   run_repo "$TARGET"
 else
-  [[ -z "$STOP_AFTER$STACK$EXTRA_INSTRUCTIONS$OVERRIDE_PROMPT" ]] || { echo "these run flags require a single target repo (--limit is the exception, it applies per repo)"; exit 1; }
+  [[ -z "$STOP_AFTER$STACK$ONLY$EXTRA_INSTRUCTIONS$OVERRIDE_PROMPT" ]] || { echo "these run flags require a single target repo (--limit and --dry-run are the exceptions, they apply per repo)"; exit 1; }
   repo_failures=0
   for d in "$PROJECT_REPOS_DIR"/*/; do
     run_repo "${d%/}" || repo_failures=$((repo_failures+1))
