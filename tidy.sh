@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# usage: pnpm tidy <repo> [--labels | --no-labels] — opens an interactive,
-#   approval-gated session that reviews one repo's open GitHub issues (unlabeled
-#   ones and queued nl:* task issues) against its code and merged PRs, then links
-#   and closes the ones that shipped, in or outside nightlight, or went stale. Works on any repo, whatever its task source. A repo argument
+# usage: pnpm tidy <repo> [--labels | --no-labels] [--unlabeled-only] — opens an
+#   interactive, approval-gated session that reviews all of one repo's open GitHub
+#   issues (unlabeled, queued, decisions, discovered) against its code, merged PRs
+#   and in-flight branches, then closes the ones that shipped, in or outside
+#   nightlight, or went stale, and records partial or narrowed scope.
+#   --unlabeled-only limits it to issues with no nl:* label (the migration case).
+#   Works on any repo, whatever its task source. A repo argument
 #   is required (no no-arg fan-out).
 #   Labeling issues into nl:* sections only makes sense when the repo's
 #   docs/nightlight-meta.json has taskSource "github", so that is the default;
@@ -25,15 +28,17 @@ command -v gh >/dev/null || { echo "gh is required for tidy"; exit 1; }
 
 REPO=""
 LABELS=""
+SCOPE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --labels) LABELS="--labels"; shift ;;
     --no-labels) LABELS="--no-labels"; shift ;;
+    --unlabeled-only) SCOPE=" --unlabeled-only"; shift ;;
     *) REPO="$1"; shift ;;
   esac
 done
 
-[[ -n "$REPO" ]] || { echo "usage: pnpm tidy <repo> [--labels | --no-labels]"; exit 1; }
+[[ -n "$REPO" ]] || { echo "usage: pnpm tidy <repo> [--labels | --no-labels] [--unlabeled-only]"; exit 1; }
 
 REPO="$(nl_resolve_repo "$REPO")" || exit 1
 
@@ -43,4 +48,4 @@ if [[ -z "$LABELS" ]]; then
   [[ "$source_name" == "github" ]] && LABELS="--labels" || LABELS="--no-labels"
 fi
 
-MSYS_NO_PATHCONV=1 claude "/tidy-issues $LABELS" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
+MSYS_NO_PATHCONV=1 claude "/tidy-issues $LABELS$SCOPE" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"

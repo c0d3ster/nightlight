@@ -44,7 +44,7 @@ Every script has a `pnpm` alias that takes the same args.
 | `./overnight.sh [repo] [flags]`            | `pnpm overnight`      | the unattended run                                                                                         |
 | `./nightlight.sh [repo...] [step]`         | `pnpm nightlight`     | the whole flow in one session: `/nightlight` (below)                                                       |
 | `./migrate.sh <repo> --to github\|linear`  | `pnpm migrate`        | move `TASKS.md` into issues, or adopt existing issues                                                      |
-| `./tidy.sh <repo> [--labels\|--no-labels]` | `pnpm tidy`           | close shipped or stale GitHub issues, queued ones included; `--labels` labels unlabeled ones               |
+| `./tidy.sh <repo> [--labels\|--no-labels] [--unlabeled-only]` | `pnpm tidy` | review every open GitHub issue: close shipped or stale ones, note partial work, narrow or fold; `--labels` labels and relabels |
 | `./stats.sh [repo]`                        | `pnpm stats`          | cost, time and task totals                                                                                 |
 | `./install.sh [--unlink]`                  | `pnpm install-skills` | link the skills and agents into `~/.claude`                                                                |
 | `bash test/run.sh`                         | `pnpm test`           | the test suite (bash, a `gh` stub, no network; CI runs it on every PR)                                     |
@@ -96,7 +96,7 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | `/discover-tasks [--deep]`           | `discover.sh`   | proposes task candidates                                                                                                                         |
 | `/plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
-| `/tidy-issues [--labels]`            | `tidy.sh`       | reviews open unlabeled and queued GitHub issues                                                                                                  |
+| `/tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/migrate-tasks` runs it) |
 | `/review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
 
 Every skill investigates first and asks before writing, except `/review-prs` (below).
