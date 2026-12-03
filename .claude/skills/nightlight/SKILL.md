@@ -83,9 +83,12 @@ Then always ask the execute question, whichever step led here: execute **the wor
 ## Step 5: launch
 
 1. Each repo in the approved order must be on its default branch (`git -C <repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD`, strip `origin/`, fall back to `main` then `master`) with a clean tree (`git -C <repo> status --porcelain` empty): overnight checks out and pulls the default branch itself, and a dirty tree breaks that. Any that isn't: name it and drop it from the command, or stop if I'd rather fix it first.
-2. Ask how to run it:
-   - **Terminal** (recommended for a real overnight run): print the full command line to paste into a terminal or `tmux` window left open with sleep disabled.
-   - **Start now**: run the command line with the Bash tool's `run_in_background`. Say plainly that closing this session stops it. When it exits, report each repo's `TASK_RESULT` lines from the output and point me to `/review-prs` for the morning.
+2. Launch right away, without asking: the approval in Step 4 (or `execute`) is the go. Run `bash <nl>/lib/new-window.sh "<the approved command line>"` (the whole `;` chain as one argument, so repos still run one at a time). It returns at once and opens one terminal window (mintty on Windows, Terminal.app on macOS, the desktop's terminal on Linux) with the run's live output. Never run overnight inside this session (no `run_in_background`): the run would die with the session and its output would be hidden. Tell me in a few lines:
+   - the window stays open after the run for its summary, and closing it early stops the run;
+   - logs land in `<nl>/logs/<repo>/<date>/`; keep the machine awake;
+   - the plain command line, in case I'd rather run it in a terminal of my own;
+   - `/review-prs` for the morning.
+     If it prints `no terminal window to open here`, relay the command it printed instead.
 3. End with a summary: repos migrated, items discovered, tasks planned (ids), and the approved run order with its command.
 
 Do not implement any code in this session; overnight's own task sessions do that.
