@@ -15,6 +15,7 @@
 # Passed with --settings, the allowlist also holds in an untrusted checkout,
 # where Claude Code ignores a project file's allow rules.
 source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/jq.sh"
 
 nl_settings() {
   local nl nlw t self=false

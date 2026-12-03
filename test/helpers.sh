@@ -2,6 +2,7 @@
 # Sourced by every test file. Puts the gh stub first on PATH, gives each test a
 # fresh stub dir and scratch dir, and defines the assertions.
 NL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$NL/lib/jq.sh"
 export PATH="$NL/test/bin:$PATH" GH_STUB_FIXTURES="$NL/test/fixtures"
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 TESTS_RUN=0 TESTS_FAILED=0
