@@ -18,7 +18,7 @@ Args, in any order and all optional: `/nightlight [repo...] [stack] [discover|pl
 
 - **Repos:** each name is a sibling checkout's folder name or a path, and narrows the run to those repos. With none named, the repo set is, in order: the attached --add-dirs (each git checkout is one repo; a folder whose subdirectories are git checkouts, `PROJECT_REPOS_DIR`, means every one of them); else the current working directory's repo when it is a git checkout other than `<nl>`; else every git checkout beside `<nl>`. Resolve each repo to an absolute path.
 - **Stack:** a word that is not a step or a repo, given with exactly one repo, is a stack name in that repo (`/nightlight c0d3ster lead-map`). It replaces Step 2 with the Stack readiness step below. A word that is none of these: say so and ask, never guess.
-- **Step:** quick-starts the flow at that point and skips the Step 2 question: `discover` → Step 3a (then plan, then execute), `plan` → Step 3b (then the Step 4 question), `execute` or `overnight` → Step 4. Step 1 (fresh repos) still runs first, for the repos in scope only.
+- **Step:** quick-starts the flow at that point and skips the Step 2 question: `discover` → Step 3a, `plan` → Step 3b, `execute` or `overnight` → Step 4. Only `execute`/`overnight` (or picking Execute in Step 2) goes to ranking without the execute question; every other path asks first. Step 1 (fresh repos) still runs first, for the repos in scope only.
 - `--deep` is passed to discover.
 
 This skill orchestrates; the other skills do the work. "Run `/<skill>`" below means: read `<nl>/.claude/skills/<skill>/SKILL.md` and follow it, with the repo set given here as its attached repos (one repo: single-repo mode; several: its multi-repo mode, without re-asking which repos). Every approval and confirmation those skills ask for still applies; never skip or batch them. Announce each step in one line before starting it. Keep a running list of the task ids each step plans (per repo) for Step 4.
@@ -36,8 +36,8 @@ Before asking, get a one-line snapshot per repo so the choice is informed: `bash
 
 Then ask (skipped when the args named a step):
 
-- **Discover** new work → Step 3a, then plan, then execute, without asking in between.
-- **Plan** what's already queued or discovered → Step 3b, then the Step 4 question.
+- **Discover** new work → Step 3a, then plan, then the execute question.
+- **Plan** what's already queued or discovered → Step 3b, then the execute question.
 - **Execute** the highest-priority work now → Step 4.
 
 Recommend one: Plan when any repo has unplanned items, Execute when there are ready tasks and nothing unplanned, Discover when nothing is ready or unplanned.
@@ -54,7 +54,7 @@ Show the stack in order with each member's state, then resolve, in this order:
 4. **Cross-repo waits** (`Waits on:`, `Depends on: <other repo>`): name them and whether the other side shipped (its PR state); unshipped means stop before that member.
 5. **Needs-human members** (`[/]`, `nl:needs-human`): fine to build on (stacks don't wait for review), but list the pending human step.
 
-The runnable prefix is the stack's dispatchable tasks in order, up to the first member that a decision, block, or wait stops. Then go to Step 4 with just that prefix: ranking is the stack order, so skip the cross-repo ranking and present the list, the command (`bash <nl>/overnight.sh <repo> --only <ids>`), and the approval. An empty prefix: say what has to happen first and stop.
+The runnable prefix is the stack's dispatchable tasks in order, up to the first member that a decision, block, or wait stops. Show it and ask whether to execute it or stop here, unless the args also named `execute` or `overnight`. Executing goes to Step 4 with just that prefix: ranking is the stack order, so skip the cross-repo ranking and present the list, the command (`bash <nl>/overnight.sh <repo> --only <ids>`), and the approval. An empty prefix: say what has to happen first and stop.
 
 ## Step 3a: discover
 
@@ -64,7 +64,7 @@ Run `/discover-tasks [--deep]`. Then go straight to Step 3b for the repos where 
 
 Run `/plan-tasks` on the repos with unplanned items (Discovered, or `nl:discovered` issues; per the dry-run snapshot, plus anything Step 3a just added). No repo has any: say so and skip to Step 4. Record the ids each repo's approved write assigned (local `#<n>`, issue numbers, Linear identifiers) and confirm its Finalize merged (local mode) before moving on: overnight reads the default branch, so an unmerged plan PR means those tasks don't exist yet for dispatch. Say which repos that affects.
 
-Coming from Step 3a: go to Step 4 with "just planned" and no question. Coming from Step 2: ask whether to execute **the work just planned** or **the highest-priority work overall** (which may include it), then go to Step 4.
+Then always ask the execute question, whichever step led here: execute **the work just planned**, **the highest-priority work overall** (which may include it), or **stop here**. Recommend the work just planned when this run discovered it, the highest priority otherwise. Stop ends with the Step 5 summary and no run.
 
 ## Step 4: rank and approve
 
