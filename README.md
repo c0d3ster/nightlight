@@ -103,8 +103,8 @@ Every skill investigates first and asks before writing, except `/review-prs` (be
 
 **`/nightlight`** is the one to start with. It migrates repos that have never used nightlight (no `docs/nightlight-meta.json`), shows each repo's ready and unplanned counts, then asks where to start:
 
-- **discover:** runs `/discover-tasks`, then `/plan-tasks`, then execute, with no questions in between.
-- **plan:** runs `/plan-tasks`, then asks whether to execute just the work it planned or the highest-priority work overall.
+- **discover:** runs `/discover-tasks`, then `/plan-tasks`, then asks the same question.
+- **plan:** runs `/plan-tasks`, then asks whether to execute the work it just planned, the highest-priority work overall, or stop.
 - **execute:** goes straight to ranking.
 
 To rank, it reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it runs `overnight.sh <repo> --only <ids>` per repo, or prints that command for a terminal. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
