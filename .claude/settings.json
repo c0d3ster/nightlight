@@ -85,7 +85,7 @@
       "mcp__claude-artifacts__read_file",
       "mcp__claude-artifacts__read_artifact", 
       "mcp__claude_ai_Claude_Docs__read",
-      " mcp__claude_ai_Claude_Docs__batch"
+      "mcp__claude_ai_Claude_Docs__batch"
     ],
     "deny": [
       "Bash(git push * main*)",
