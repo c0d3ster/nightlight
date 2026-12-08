@@ -7,7 +7,10 @@
 # Overnight runs don't use it: --settings applies the deny rules outright.
 #
 # The rules are nl_settings' (the project file plus the script-only denies),
-# so a skill session still asks before a force-push.
+# so a skill session still asks before a plain force-push. A lease push
+# (--force-with-lease, --force-if-includes) to a branch goes through: the guard
+# drops those flags before matching, so the main/master push rules still catch
+# one aimed at the default branch. Overnight runs keep denying all of them.
 #
 # Reads the hook's JSON on stdin; prints an ask decision when the call matches a
 # deny rule, nothing otherwise (the normal permission flow then decides). The
@@ -39,7 +42,7 @@ mapfile -t rules < <(nl_settings 2>/dev/null | jq -r '.permissions.deny[]?')
 
 case "$tool" in
   Bash)
-    cmd="$(jq -r '.tool_input.command // empty' <<< "$input")"
+    cmd="$(jq -r '.tool_input.command // empty' <<< "$input" | sed -E 's/[[:space:]]--force-(with-lease|if-includes)(=[^[:space:]]*)?//g')"
     mapfile -t parts < <(printf '%s\n' "$cmd" | awk '{gsub(/&&|\|\||;|\|/, "\n"); print}' | sed -E 's/^[[:space:](]+//; s/[[:space:])]+$//')
     for rule in "${rules[@]}"; do
       [[ "$rule" == 'Bash('*')' ]] || continue

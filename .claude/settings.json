@@ -79,7 +79,13 @@
       "mcp__linear__get_document",
       "mcp__linear__list_documents",
       "mcp__linear__save_document",
-      "mcp__linear__create_issue_label"
+      "mcp__linear__create_issue_label",
+      "mcp__claude-artifacts__get_artifact",
+      "mcp__claude-artifacts__list_files",
+      "mcp__claude-artifacts__read_file",
+      "mcp__claude-artifacts__read_artifact", 
+      "mcp__claude_ai_Claude_Docs__read",
+      " mcp__claude_ai_Claude_Docs__batch"
     ],
     "deny": [
       "Bash(git push * main*)",
