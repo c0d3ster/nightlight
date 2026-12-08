@@ -25,6 +25,11 @@ test_git_rules() {
   allowed Bash 'git merge-base HEAD main'
   allowed Bash 'git -C /r merge-base HEAD main'
   allowed Bash 'git push -u origin feat/main-menu'
+  allowed Bash 'git push --force-with-lease origin feat/x'
+  allowed Bash 'git -C /r push --force-with-lease=feat/x:abc123 --force-if-includes origin feat/x'
+  asks Bash 'git push --force-with-lease origin main' 'Bash(git push * main*)'
+  asks Bash 'git push --force-with-lease --force origin feat/x' 'Bash(git push *--force*)'
+  asks Bash 'git push --force origin feat/x'
   allowed Bash 'git commit -m "ok"'
 }
 test_chains_are_checked_per_part() {
