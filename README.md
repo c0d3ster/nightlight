@@ -13,6 +13,18 @@ It's plain bash with no dependencies, dashboard or daemon. It reaches into a tar
 - Each task gets its own `overnight/<date>/*` branch and PR. Tasks in the same `[stack: <name>]` chain onto each other and pass context forward through stack notes. A later task sees only the latest entry.
 - Each task ends with a `TASK_RESULT` line. Housekeeping checks those against the real branch and PR state, then updates the task list.
 
+## Quick start
+
+One command takes a repo from never having used nightlight to an overnight run:
+
+```bash
+./nightlight.sh some-repo   # or: pnpm nightlight some-repo
+```
+
+It opens a session running [`/nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under `PROJECT_REPOS_DIR`.
+
+**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run asks for the folder holding your repos and creates `.env` for you, and names anything still missing. The target repo also needs a `CLAUDE.md` naming its test command. After that, every new repo is just the command above.
+
 ## Requirements
 
 - Bash 4.3+. macOS ships 3.2, so `brew install bash` and put it first on `PATH`.
@@ -23,8 +35,8 @@ It's plain bash with no dependencies, dashboard or daemon. It reaches into a tar
 
 ## Setup
 
-1. Clone this repo somewhere permanent and `chmod +x *.sh`.
-2. Copy `.env.example` to `.env` and set `PROJECT_REPOS_DIR` to the folder holding your repos.
+1. Clone this repo somewhere permanent.
+2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login, asks for the folder holding your repos, and writes `.env` from `.env.example`. You can also copy `.env.example` to `.env` and set `PROJECT_REPOS_DIR` yourself.
 3. Adjust `CLAUDE.md` and `.claude/settings.json` if the defaults don't fit.
 4. Optional: run `bash install.sh` to use the skills from inside any repo (see [Skills](#skills)).
 

@@ -50,9 +50,7 @@ source lib/paths.sh
 # Always run with the latest rules
 git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
 
-set -a; source .env; set +a
-: "${PROJECT_REPOS_DIR:?PROJECT_REPOS_DIR not set in .env}"
-command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
+source lib/setup.sh && nl_setup
 source lib/task-source.sh
 source lib/settings.sh
 # The C:/ form on Windows: prompts name nightlight's scripts by this path, and
