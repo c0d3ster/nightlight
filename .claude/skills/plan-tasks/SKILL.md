@@ -62,7 +62,7 @@ Present the full proposal for my approval BEFORE writing anything — triage dec
 
 - Write the breakdowns, `#<n>` numbers, and `[stack]` tags into that repo's TASKS.md at the approved position — every checkbox line gets its number right after the checkbox, before the stack tag (e.g. `- [ ] #48 [stack: auth] Add rate limiting to login endpoint`).
 - Remove triaged items from that repo's `## Discovered`.
-- Update that repo's `docs/nightlight-meta.json`'s `nextTaskNumber` to one past the highest number assigned (create it with `nextTaskNumber`, `tasksCompleted: 0`, `tasksBlocked: 0` if missing).
+- Update that repo's `docs/nightlight-meta.json`'s `nextTaskNumber` to one past the highest number assigned (create it with `nextTaskNumber`, `tasksCompleted: 0`, `tasksBlocked: 0` if missing). If it has no `testCommand`, run `bash <nl>/lib/test-cmd.sh <repo>` while synthesizing, show the result in the proposal as the repo's test command (or the one its CLAUDE.md names, if that differs), and write the approved command as `"testCommand"`. Nothing found writes nothing: overnight then detects it at run time.
 
 Then immediately run Finalize (below) for that repo before starting the next repo's Synthesize.
 
