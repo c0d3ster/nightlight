@@ -96,6 +96,7 @@ Applies to any ORM or migration tool (Drizzle, Prisma, Alembic, Rails, etc.), wh
 
 - Lint runs via the target repo's pre-commit hooks — never bypass (no --no-verify); fix the code, not the hook.
 - Run the target repo's full test suite locally before every PR. CI also runs it, but don't rely on that. Never commit failing tests.
+- The test command comes from `testCommand` in the target's `docs/nightlight-meta.json`, saved at setup after the user confirms it. With none saved, `lib/test-cmd.sh` detects it from the repo's files, and the target's CLAUDE.md wins over a detected one. The task prompt states which applies.
 
 ### Task breakdown rules
 

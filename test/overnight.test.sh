@@ -5,7 +5,7 @@ source "$(dirname "$0")/helpers.sh"
 source "$NL/lib/task-source.sh"
 source "$NL/lib/task-source-github.sh"
 for fn in task_branch_token find_orphan_branches load_task_prs find_task_pr resolve_base_branch stack_branch_is_live \
-  gh_prompt_prs gh_prompt_pr_create build_task_prompt build_housekeeping_prompt \
+  gh_prompt_prs gh_prompt_pr_create test_cmd_prompt build_task_prompt build_housekeeping_prompt \
   build_housekeeping_prompt_github build_housekeeping_prompt_linear out_of_scope only_order dry_run_repo; do
   eval "$(sed -n "/^$fn() {/,/^}/p" "$NL/overnight.sh")"
   declare -F "$fn" >/dev/null || { echo "can't load $fn from overnight.sh"; exit 1; }
@@ -105,7 +105,11 @@ app	5	auth	Second auth' "--only order, then --limit"
 no_graphql() { [[ ! "$1" =~ gh\ (issue|pr|label|repo)\ (view|list|create|edit|close|comment|merge) ]] || fail "GraphQL gh command in prompt: ${BASH_REMATCH[0]}"; }
 test_task_prompt_github() {
   TASK_SOURCE=github TS_GITHUB_REPO=acme/tracker TS_LABELS_JSON='{}' EXTRA_INSTRUCTIONS="" TS_NUMERIC_IDS=1
+  NL_TEST_SRC=saved NL_TEST_CMD="pnpm test"
   local p; p="$(build_task_prompt "- [ ] #5 x" 5 solo main "" 01 1)"
+  has "$p" 'test command is `pnpm test` (saved'
+  NL_TEST_SRC=detected; has "$(build_task_prompt "- [ ] #5 x" 5 solo main "" 01 1)" "unless the target's CLAUDE.md names a different one"
+  NL_TEST_SRC=""; has "$(build_task_prompt "- [ ] #5 x" 5 solo main "" 01 1)" "No test command is saved or detected"
   has "$p" "gh api -X POST repos/acme/app/pulls -f head=<branch> -f base=main"
   has "$p" "gh api repos/acme/tracker/issues/5 --jq"
   has "$p" "gh api 'repos/acme/app/pulls?state=all&head=acme:<branch>'"

@@ -9,7 +9,7 @@ It's plain bash with no dependencies, dashboard or daemon. It reaches into a tar
 ## How it works
 
 - `overnight.sh` runs one fresh `claude -p` session per open task, plus one for housekeeping at the end. Tasks share no memory, so a task's cost is bounded by its own work.
-- Sessions launch from this repo, so its `CLAUDE.md` (workflow rules) and `.claude/settings.json` (permissions) apply to every target repo. The target's own `CLAUDE.md` supplies its conventions and test command, and is never edited.
+- Sessions launch from this repo, so its `CLAUDE.md` (workflow rules) and `.claude/settings.json` (permissions) apply to every target repo. The target's own `CLAUDE.md` supplies its conventions, and is never edited.
 - Each task gets its own `overnight/<date>/*` branch and PR. Tasks in the same `[stack: <name>]` chain onto each other and pass context forward through stack notes. A later task sees only the latest entry.
 - Each task ends with a `TASK_RESULT` line. Housekeeping checks those against the real branch and PR state, then updates the task list.
 
@@ -23,7 +23,7 @@ One command takes a repo from never having used nightlight to an overnight run:
 
 It opens a session running [`/nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under `PROJECT_REPOS_DIR`.
 
-**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run asks for the folder holding your repos and creates `.env` for you, and names anything still missing. The target repo also needs a `CLAUDE.md` naming its test command. After that, every new repo is just the command above.
+**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run asks for the folder holding your repos and creates `.env` for you, and names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ It opens a session running [`/nightlight`](#skills), which sets the repo up for 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code), logged in.
 - Git, [jq](https://jqlang.org/download), and the GitHub CLI authenticated with `gh auth login`. Every GitHub call is REST through `gh api`, so it also works in Claude Code cloud sessions, which block GraphQL.
 - Optional: [pnpm](https://pnpm.io), used only as a script alias runner.
-- A target repo with a task list and a `CLAUDE.md` naming its test command.
+- A target repo with tests. nightlight saves its test command as `testCommand` in `docs/nightlight-meta.json` when it sets the repo up, after you confirm it. With none saved, overnight detects it from the repo's files (`package.json`'s `test` script with the lockfile's package manager, a Makefile `test` target, `cargo test`, `go test ./...`, pytest, rspec or `test/run.sh`), and a command named in the repo's `CLAUDE.md` wins over a detected one.
 
 ## Setup
 

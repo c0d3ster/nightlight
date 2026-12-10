@@ -52,6 +52,7 @@ git pull --quiet || echo "warn: could not pull latest nightlight rules, running 
 
 source lib/setup.sh && nl_setup
 source lib/task-source.sh
+source lib/test-cmd.sh
 source lib/settings.sh
 # The C:/ form on Windows: prompts name nightlight's scripts by this path, and
 # Claude Code's path checks reject /c/ paths.
@@ -584,6 +585,17 @@ gh_prompt_pr_create() {
   printf '%s' "\`gh api -X POST repos/$r/pulls -f head=${1:-<branch>} -f base=$2 -f title='<title>' -F body=@<file> --jq .html_url\`"
 }
 
+# The test-command sentence for a task prompt, from nl_test_cmd's result: a
+# saved command was confirmed at setup, a detected one yields to the target's
+# CLAUDE.md, and with neither the session finds the suite itself.
+test_cmd_prompt() {
+  case "$NL_TEST_SRC" in
+    saved) echo "The target repo's test command is \`$NL_TEST_CMD\` (saved in its docs/nightlight-meta.json). Run it as the full test suite before opening the PR." ;;
+    detected) echo "The target repo's test command looks like \`$NL_TEST_CMD\` (detected from its files). Run it as the full test suite before opening the PR, unless the target's CLAUDE.md names a different one, which wins." ;;
+    *) echo "No test command is saved or detected for the target repo: use the one its CLAUDE.md names, else find how it runs its tests. If it has no tests, say so in the PR description." ;;
+  esac
+}
+
 # Builds the prompt for a single task's fresh subprocess: the task text
 # verbatim, stack/stack-notes context (or the solo/no-stack-notes rule), any
 # --extra-instructions, and the TASK_RESULT contract housekeeping consumes.
@@ -600,6 +612,8 @@ Here is the task, verbatim from TASKS.md:
 $task_text
 
 This is run $run of today, dispatch position $position in it, so name your branch overnight/<YYYY-MM-DD>/r$run-$position-$(task_branch_token)$num-<task-slug> (position zero-padded to 2 digits, e.g. 01), per CLAUDE.md.
+
+$(test_cmd_prompt)
 
 $(gh_prompt_prs) Open your PR, after pushing the branch, with $(gh_prompt_pr_create "" "$base_branch") (the body file holds the PR description)."
 
@@ -1207,6 +1221,7 @@ run_repo() {
   local name; name="$(basename "$repo_path")"
   local tasks="$repo_path/TASKS.md"
   load_task_source "$repo_path" || return 1
+  nl_test_cmd "$repo_path"
   if [[ -n "$STOP_AFTER" && "$TS_NUMERIC_IDS" != 1 ]]; then
     echo "error: --stop-after needs numeric task ids, and this task source uses opaque ids"; return 1
   fi
