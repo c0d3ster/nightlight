@@ -1,6 +1,6 @@
 ---
 name: nightlight
-description: The whole nightlight workflow in one session. Migrates repos that have never used nightlight, then asks whether to discover new work, plan existing work, or go straight to execution, and chains from there (discover → plan → execute, plan → execute). Ranks open tasks by priority across every repo, gets your approval on the order, and starts overnight.sh with exactly that order. Use when you'd otherwise ask "what's the next highest priority work across my repos?".
+description: The whole nightlight workflow in one session. Migrates repos that have never used nightlight, then asks whether to discover new work, plan existing work, or go straight to execution, and chains from there (discover → plan → execute, plan → execute). Ends by running /overnight, which ranks the ready tasks, gets your approval on the order, and starts overnight.sh. Use when you'd otherwise ask "what's the next highest priority work across my repos?".
 disable-model-invocation: true
 hooks:
   PreToolUse:
@@ -32,7 +32,7 @@ A repo is fresh when it has no `docs/nightlight-meta.json`: it has never been pl
 
 ## Step 2: choose the entry point
 
-Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call (or `bash <nl>/overnight.sh --dry-run` once when the set is every repo under `PROJECT_REPOS_DIR`). Step 3b and Step 4 reuse this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line as that repo's unplanned count (`skip:` lines say why a repo or task is out). Show it as a short table: repo, ready, unplanned.
+Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call (or `bash <nl>/overnight.sh --dry-run` once when the set is every repo under `PROJECT_REPOS_DIR`). Step 3b reuses this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line as that repo's unplanned count (`skip:` lines say why a repo or task is out). Show it as a short table: repo, ready, unplanned.
 
 Then ask (skipped when the args named a step):
 
@@ -54,7 +54,7 @@ Show the stack in order with each member's state, then resolve, in this order:
 4. **Cross-repo waits** (`Waits on:`, `Depends on: <other repo>`): name them and whether the other side shipped (its PR state); unshipped means stop before that member.
 5. **Needs-human members** (`[/]`, `nl:needs-human`): fine to build on (stacks don't wait for review), but list the pending human step.
 
-The runnable prefix is the stack's dispatchable tasks in order, up to the first member that a decision, block, or wait stops. Show it and ask whether to execute it or stop here, unless the args also named `execute` or `overnight`. Executing goes to Step 4 with just that prefix: ranking is the stack order, so skip the cross-repo ranking and present the list, the command (`bash <nl>/overnight.sh <repo> --only <ids>`), and the approval. An empty prefix: say what has to happen first and stop.
+The runnable prefix is the stack's dispatchable tasks in order, up to the first member that a decision, block, or wait stops. Show it and ask whether to execute it or stop here, unless the args also named `execute` or `overnight`. Executing goes to Step 4 with just that prefix, which `/overnight` keeps in stack order. An empty prefix: say what has to happen first and stop.
 
 ## Step 3a: discover
 
@@ -66,29 +66,12 @@ Run `/plan-tasks` on the repos with unplanned items (Discovered, or `nl:discover
 
 Then always ask the execute question, whichever step led here: execute **the work just planned**, **the highest-priority work overall** (which may include it), or **stop here**. Recommend the work just planned when this run discovered it, the highest priority otherwise. Stop ends with the Step 5 summary and no run.
 
-## Step 4: rank and approve
+## Step 4: execute
 
-1. Candidates: re-run the dry-run for every repo in scope (planning changed the queues). Each line is a task a run would dispatch, already filtered for blocked, needs-human, human-only decisions and existing PRs, in that repo's own dispatch order (file order locally; issue number or Linear creation order with priority regrouping remotely). "Just planned" keeps only the ids Step 3b recorded.
-2. Rank across repos. Hard constraints: within a repo, tasks of the same non-solo stack keep their dry-run order (overnight refuses otherwise), and a repo's own order is the tiebreak. Signals, strongest first:
-   - explicit priority: `nl:priority:high` / `nl:priority:low` labels, Linear priority (the dry-run order already reflects them; name them in the reason);
-   - unblocking: a task that `[!]` / `nl:blocked` items, `Depends on` lines or a later stack member waits on;
-   - an active PRD's next milestone (`docs/prd/*.md` whose `Status:` isn't `done`);
-   - small, contained fixes ahead of large features when nothing else separates them.
-     Rank from the titles and those signals. Open a task's full text (TASKS.md block, or `gh api repos/<owner/repo>/issues/<n> --jq .body`, or `get_issue`) only when its title doesn't say enough, and batch those reads in one turn.
-3. Present one numbered list: rank, repo, id, stack, title, one-line reason. overnight runs one repo at a time and finishes each with housekeeping, so the run order is grouped: repos in order of their best-ranked task, each repo's tasks in ranked order. Show that grouped order and the exact commands it becomes:
-   `bash <nl>/overnight.sh <repo> --only <id>,<id>,...` per repo, joined with `;` (a failing repo doesn't stop the next).
-   Ask me to approve, reorder, drop tasks, or cap the count (for example "top 5"). Re-rank and show it again after any change; nothing runs until I approve.
-4. Validate: run each approved command with `--dry-run` appended, chained in one Bash call. Its output must list exactly the approved ids in the approved order; a `--only` error (a stack listed out of order) or a missing id means fix the list with me and re-validate.
+Run `/overnight` with the repo set in scope. Pass `only <repo>:<id>,...` with the ids Step 3b recorded when I chose the work just planned, or the stack's runnable prefix from Stack readiness (one repo, stack order). With "highest priority", pass no `only`. It ranks, gets my approval, and launches; every approval in it still applies.
 
-## Step 5: launch
+## Step 5: summary
 
-1. Each repo in the approved order must be on its default branch (`git -C <repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD`, strip `origin/`, fall back to `main` then `master`) with a clean tree (`git -C <repo> status --porcelain` empty): overnight checks out and pulls the default branch itself, and a dirty tree breaks that. Any that isn't: name it and drop it from the command, or stop if I'd rather fix it first.
-2. Launch right away, without asking: the approval in Step 4 (or `execute`) is the go. Run `bash <nl>/lib/new-window.sh "<the approved command line>"` (the whole `;` chain as one argument, so repos still run one at a time). It returns at once and opens one terminal window (mintty on Windows, Terminal.app on macOS, the desktop's terminal on Linux) with the run's live output. Never run overnight inside this session (no `run_in_background`): the run would die with the session and its output would be hidden. Tell me in a few lines:
-   - the window stays open after the run for its summary, and closing it early stops the run;
-   - logs land in `<nl>/logs/<repo>/<date>/`; keep the machine awake;
-   - the plain command line, in case I'd rather run it in a terminal of my own;
-   - `/review-prs` for the morning.
-     If it prints `no terminal window to open here`, relay the command it printed instead.
-3. End with a summary: repos migrated, items discovered, tasks planned (ids), and the approved run order with its command.
+End with a summary: repos migrated, items discovered, tasks planned (ids), and the run order and command `/overnight` launched (or that I stopped before running).
 
 Do not implement any code in this session; overnight's own task sessions do that.
