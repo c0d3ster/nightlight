@@ -1,0 +1,55 @@
+---
+name: overnight
+description: Ranks the ready tasks across your repos by priority, gets your approval on the order, and launches overnight.sh with exactly that order in its own terminal window. Use when the work is already planned and you just want to run it; /nightlight calls this as its last step.
+disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: "Bash|Read|mcp__.*"
+      hooks:
+        - type: command
+          command: 'f="$(cd -P "$CLAUDE_PLUGIN_ROOT" 2>/dev/null && cd ../../.. && pwd)/lib/guard.sh"; [ -f "$f" ] || { echo "nightlight guard not found from $CLAUDE_PLUGIN_ROOT; re-run install.sh" >&2; exit 2; }; exec bash "$f"'
+---
+
+## Repos
+
+`<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. Run scripts from `<nl>` by absolute path, never relative to the cwd.
+
+Args, in any order and all optional: `/overnight [repo...] [only <repo>:<id>,...] [top <n>]`.
+
+- **Repos:** each name is a sibling checkout's folder name or a path, and narrows the run to those repos. With none named, the repo set is, in order: the attached --add-dirs (each git checkout is one repo; a folder whose subdirectories are git checkouts, `PROJECT_REPOS_DIR`, means every one of them); else the current working directory's repo when it is a git checkout other than `<nl>`; else every git checkout beside `<nl>`. Resolve each repo to an absolute path.
+- **only:** restricts the candidates to these task ids (local `#<n>`, issue numbers, Linear identifiers), per repo. A caller passes the ids it just planned this way. With exactly one repo and one stack's ids in stack order, the ranking is that order: skip step 2 and present the list as is.
+- **top `<n>`:** caps the approved list at the first `n` ranked tasks.
+
+Called from `/nightlight`, the repo set, `only` list and any snapshot it already took come from there; don't re-ask for them. Never run code or plan tasks here: this skill only ranks, gets approval, and launches.
+
+## Step 1: candidates
+
+Run the dry-run for every repo in scope: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call (or `bash <nl>/overnight.sh --dry-run` once when the set is every repo under `PROJECT_REPOS_DIR`). Each `<repo>\t<id>\t<stack>\t<title>` line is a task a run would dispatch, already filtered for blocked, needs-human, human-only decisions and existing PRs, in that repo's own dispatch order (file order locally; issue number or Linear creation order with priority regrouping remotely). Apply `only` if given. No candidates anywhere: say so, with each repo's `skip:` and `unplanned:` lines, suggest `/nightlight plan` when anything is unplanned, and stop.
+
+## Step 2: rank
+
+Rank across repos. Hard constraints: within a repo, tasks of the same non-solo stack keep their dry-run order (overnight refuses otherwise), and a repo's own order is the tiebreak. Signals, strongest first:
+
+- explicit priority: `nl:priority:high` / `nl:priority:low` labels, Linear priority (the dry-run order already reflects them; name them in the reason);
+- unblocking: a task that `[!]` / `nl:blocked` items, `Depends on` lines or a later stack member waits on;
+- an active PRD's next milestone (`docs/prd/*.md` whose `Status:` isn't `done`);
+- small, contained fixes ahead of large features when nothing else separates them.
+
+Rank from the titles and those signals. Open a task's full text (TASKS.md block, or `gh api repos/<owner/repo>/issues/<n> --jq .body`, or `get_issue`) only when its title doesn't say enough, and batch those reads in one turn.
+
+## Step 3: approve
+
+1. Present one numbered list: rank, repo, id, stack, title, one-line reason. overnight runs one repo at a time and finishes each with housekeeping, so the run order is grouped: repos in order of their best-ranked task, each repo's tasks in ranked order. Show that grouped order and the exact commands it becomes: `bash <nl>/overnight.sh <repo> --only <id>,<id>,...` per repo, joined with `;` (a failing repo doesn't stop the next).
+2. Ask me to approve, reorder, drop tasks, or cap the count (for example "top 5"). Re-rank and show it again after any change; nothing runs until I approve.
+3. Validate: run each approved command with `--dry-run` appended, chained in one Bash call. Its output must list exactly the approved ids in the approved order; a `--only` error (a stack listed out of order) or a missing id means fix the list with me and re-validate.
+
+## Step 4: launch
+
+1. Each repo in the approved order must be on its default branch (`git -C <repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD`, strip `origin/`, fall back to `main` then `master`) with a clean tree (`git -C <repo> status --porcelain` empty): overnight checks out and pulls the default branch itself, and a dirty tree breaks that. Any that isn't: name it and drop it from the command, or stop if I'd rather fix it first.
+2. Launch right away, without asking: the approval in Step 3 is the go. Run `bash <nl>/lib/new-window.sh "<the approved command line>"` (the whole `;` chain as one argument, so repos still run one at a time). It returns at once and opens one terminal window (mintty on Windows, Terminal.app on macOS, the desktop's terminal on Linux) with the run's live output. Never run overnight inside this session (no `run_in_background`): the run would die with the session and its output would be hidden. Tell me in a few lines:
+   - the window stays open after the run for its summary, and closing it early stops the run;
+   - logs land in `<nl>/logs/<repo>/<date>/`; keep the machine awake;
+   - the plain command line, in case I'd rather run it in a terminal of my own;
+   - `/review-prs` for the morning.
+     If it prints `no terminal window to open here`, relay the command it printed instead.
+3. End with the approved run order and its command.

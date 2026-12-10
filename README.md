@@ -62,7 +62,7 @@ Every script has a `pnpm` alias that takes the same args.
 
 ## Running overnight
 
-Overnight is a script, not a skill: it runs for hours and launches its own sessions, so start it from a terminal (`./overnight.sh some-repo`, or `<nightlight>/overnight.sh .` from inside the repo). Run it in `tmux` or a window you leave open, with sleep disabled (`/nightlight` opens one for you with `lib/new-window.sh`: mintty on Windows, Terminal.app on macOS, your desktop's terminal on Linux). Run one repo at a time per machine, since they share a usage pool: `./overnight.sh repo-a && ./overnight.sh repo-b`. With no repo, it runs every eligible repo in turn.
+`overnight.sh` is a script: it runs for hours and launches its own sessions, so start it from a terminal (`./overnight.sh some-repo`, or `<nightlight>/overnight.sh .` from inside the repo). Run it in `tmux` or a window you leave open, with sleep disabled (`/overnight` and `/nightlight` open one for you with `lib/new-window.sh`: mintty on Windows, Terminal.app on macOS, your desktop's terminal on Linux). Run one repo at a time per machine, since they share a usage pool: `./overnight.sh repo-a && ./overnight.sh repo-b`. With no repo, it runs every eligible repo in turn.
 
 ```bash
 ./overnight.sh some-repo --stop-after 27     # through task #27
@@ -97,6 +97,7 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | `/plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
 | `/tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/migrate-tasks` runs it) |
+| `/overnight [repo...] [top <n>]`     |                 | ranks the ready tasks across repos, gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight`) |
 | `/review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
 
 Every skill investigates first and asks before writing, except `/review-prs` (below).
@@ -107,7 +108,7 @@ Every skill investigates first and asks before writing, except `/review-prs` (be
 - **plan:** runs `/plan-tasks`, then asks whether to execute the work it just planned, the highest-priority work overall, or stop.
 - **execute:** goes straight to ranking.
 
-To rank, it reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it opens a terminal window running `overnight.sh <repo> --only <ids>` per repo, one repo after another, and prints the same command in case you'd rather run it yourself. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
+To execute, it runs `/overnight`, which reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it opens a terminal window running `overnight.sh <repo> --only <ids>` per repo, one repo after another, and prints the same command in case you'd rather run it yourself. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
 
 - **Local mode:** the only writes are the task list and `docs/nightlight-meta.json`, through a small PR the skill merges once you've approved its content.
 - **GitHub and Linear mode:** the writes are issues and labels.
