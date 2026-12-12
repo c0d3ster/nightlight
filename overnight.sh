@@ -1212,6 +1212,9 @@ queue_linear_tasks() {
   done
 }
 
+# Timestamped progress line, so a stalled step shows where it stopped.
+progress() { echo "[$(date +%H:%M:%S)] $*" >&2; }
+
 run_repo() {
   local repo_path="$1"
   # Canonicalize before naming anything off it, so logs and stats get the
@@ -1227,6 +1230,7 @@ run_repo() {
   fi
 
   [[ "$TASK_SOURCE" != local || -f "$tasks" ]] || { echo "skip: $name (no TASKS.md)"; return 0; }
+  progress "$name: checking the task source ($TASK_SOURCE)"
   local elig=0; ts_is_eligible "$repo_path" || elig=$?
   [[ $elig -ne 1 ]] || { echo "skip: $name (no open tasks)"; return 0; }
   [[ $elig -eq 0 ]] || { echo "error: $name: task source lookup failed (see above); skipping"; return 1; }
@@ -1240,6 +1244,7 @@ run_repo() {
   # gh rejects labels that don't exist: create the nl:* set once so no prompt has to.
   [[ "$TASK_SOURCE" != github ]] || ts_gh_ensure_labels "$repo_path" || echo "warn: couldn't ensure nl:* labels; label writes may fail"
   local branch; branch="$(default_branch "$repo_path")" || { end_repo; return 1; }
+  progress "$name: checking out and pulling $branch"
   git -C "$repo_path" checkout "$branch" && git -C "$repo_path" pull
 
   # One folder per repo per day; each run's files are told apart by their
@@ -1263,6 +1268,7 @@ run_repo() {
     return 0
   fi
 
+  progress "$name: listing tasks"
   local blockdir; blockdir="$(mktemp -d)"
   local -a task_records=()
   while IFS=$'\t' read -r num stack blockfile; do
@@ -1290,7 +1296,7 @@ run_repo() {
   # every lookup fail, and a failed lookup is always treated conservatively.
   GH_REPO_SLUG="$(gh_slug "$repo_path" 2>/dev/null)" || GH_REPO_SLUG=""
   TASK_PR_CACHE=""
-  [[ "$TASK_SOURCE" == local ]] || load_task_prs || true
+  [[ "$TASK_SOURCE" == local ]] || { progress "$name: loading open PRs"; load_task_prs || true; }
 
   if [[ -n "$ONLY" ]]; then
     local kept; kept="$(only_order "${task_records[@]}")" || { rm -rf "$blockdir"; end_repo; return 1; }
@@ -1356,6 +1362,7 @@ run_repo() {
 
     if [[ "$TASK_SOURCE" == github || "$TASK_SOURCE" == linear ]]; then
       local existing_pr
+      progress "task #$num: checking for an existing PR"
       if ! existing_pr="$(find_task_pr "$repo_path" "$num")"; then
         echo "warn: can't list PRs, skipping task #$num rather than risk a duplicate"
         skipped_summary="$skipped_summary
@@ -1414,6 +1421,7 @@ run_repo() {
 
     echo "--- dispatching task #$num [stack: $stack] ---"
     [[ "$TASK_SOURCE" != linear ]] || ts_linear_move "$LINEAR_LEDGER" "$num" started
+    progress "task #$num: starting its session (log: $base.log)"
     if dispatch "$task_prompt" "$repo_path" "$base.jsonl" "$base.log" "$errlog" "$run_log"; then
       consecutive_failures=0
     else
@@ -1496,6 +1504,7 @@ $task_result"
   echo "--- dispatching housekeeping ---"
   local hk_base="$logdir/r$run_num-housekeeping"
   local errlog="$hk_base.stderr.log"
+  progress "$name: starting housekeeping (log: $hk_base.log)"
   dispatch "$housekeeping_prompt" "$repo_path" "$hk_base.jsonl" "$hk_base.log" "$errlog" "$run_log" \
     || echo "warn: claude exited non-zero for $name's housekeeping session -- check $errlog"
   update_stats "$name" "$DISPATCH_TMP_RAW"
