@@ -14,9 +14,10 @@ hooks:
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. Run scripts from `<nl>` by absolute path, never relative to the cwd.
 
-Args, in any order and all optional: `/overnight [repo...] [only <repo>:<id>,...] [top <n>]`.
+Args, in any order and all optional: `/overnight [repo...] [stack] [only <repo>:<id>,...] [top <n>]`.
 
 - **Repos:** each name is a sibling checkout's folder name or a path, and narrows the run to those repos. With none named, the repo set is, in order: the attached --add-dirs (each git checkout is one repo; a folder whose subdirectories are git checkouts, `PROJECT_REPOS_DIR`, means every one of them); else the current working directory's repo when it is a git checkout other than `<nl>`; else every git checkout beside `<nl>`. Resolve each repo to an absolute path.
+- **Stack:** a word that is not a repo, `only`, `top` or their values is a stack name (`/overnight c0d3ster lead-conversion`, or `/overnight lead-conversion` from inside the repo). It needs the repo set to resolve to exactly one repo; if it resolves to more, ask which repo the stack is in, never guess. It restricts the candidates to that stack's tasks and the ranking is stack order: skip step 2 and present the list as is. It combines with `only` and `top`.
 - **only:** restricts the candidates to these task ids (local `#<n>`, issue numbers, Linear identifiers), per repo. A caller passes the ids it just planned this way. With exactly one repo and one stack's ids in stack order, the ranking is that order: skip step 2 and present the list as is.
 - **top `<n>`:** caps the approved list at the first `n` ranked tasks.
 
@@ -24,7 +25,7 @@ Called from `/nightlight`, the repo set, `only` list and any snapshot it already
 
 ## Step 1: candidates
 
-Run the dry-run for every repo in scope: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call (or `bash <nl>/overnight.sh --dry-run` once when the set is every repo under `PROJECT_REPOS_DIR`). Each `<repo>\t<id>\t<stack>\t<title>` line is a task a run would dispatch, already filtered for blocked, needs-human, human-only decisions and existing PRs, in that repo's own dispatch order (file order locally; issue number or Linear creation order with priority regrouping remotely). Apply `only` if given. No candidates anywhere: say so, with each repo's `skip:` and `unplanned:` lines, suggest `/nightlight plan` when anything is unplanned, and stop.
+Run the dry-run for every repo in scope: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call (or `bash <nl>/overnight.sh --dry-run` once when the set is every repo under `PROJECT_REPOS_DIR`). Each `<repo>\t<id>\t<stack>\t<title>` line is a task a run would dispatch, already filtered for blocked, needs-human, human-only decisions and existing PRs, in that repo's own dispatch order (file order locally; issue number or Linear creation order with priority regrouping remotely). With a stack, keep only the lines whose `<stack>` column matches it, in dry-run order. No line matches: say the stack has no dispatchable tasks in this repo, list the stacks that the dry-run does show, suggest `/nightlight <repo> <stack>` to check what's holding it (blocked, undecided or unplanned members), and stop. Apply `only` if given. No candidates anywhere: say so, with each repo's `skip:` and `unplanned:` lines, suggest `/nightlight plan` when anything is unplanned, and stop.
 
 ## Step 2: rank
 

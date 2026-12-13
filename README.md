@@ -109,7 +109,7 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | `/plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
 | `/tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/migrate-tasks` runs it) |
-| `/overnight [repo...] [top <n>]`     |                 | ranks the ready tasks across repos, gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight`) |
+| `/overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight`) |
 | `/review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
 
 Every skill investigates first and asks before writing, except `/review-prs` (below).
