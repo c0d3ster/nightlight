@@ -6,7 +6,7 @@ source "$NL/lib/task-source.sh"
 source "$NL/lib/task-source-github.sh"
 for fn in task_branch_token find_orphan_branches load_task_prs find_task_pr resolve_base_branch stack_branch_is_live \
   gh_prompt_prs gh_prompt_pr_create test_cmd_prompt build_task_prompt build_housekeeping_prompt \
-  build_housekeeping_prompt_github build_housekeeping_prompt_linear out_of_scope only_order dry_run_repo; do
+  build_housekeeping_prompt_github build_housekeeping_prompt_linear out_of_scope only_order dry_run_repo pr_checks_on merged_open_tasks; do
   eval "$(sed -n "/^$fn() {/,/^}/p" "$NL/overnight.sh")"
   declare -F "$fn" >/dev/null || { echo "can't load $fn from overnight.sh"; exit 1; }
 done
@@ -33,6 +33,39 @@ test_find_task_pr() {
   eq "$(find_task_pr x 8)" "merged #4" "opaque ids count legacy PRs in any state"
   eq "$(find_task_pr x eng-9)" "closed #5" "case-insensitive"
   eq "$(ncalls pulls)" 1 "listed once, cached across \$(...) calls"
+}
+test_find_task_pr_local() {
+  TASK_PR_CACHE="" TS_NUMERIC_IDS=1 TASK_SOURCE=local
+  jq -n --arg p "$P" '[
+    {number: 1, state: "closed", merged_at: "2026-11-02T00:00:00Z", head: {ref: "\($p)-t12-ci"}},
+    {number: 2, state: "open", merged_at: null, head: {ref: "\($p)-t13-zips"}},
+    {number: 3, state: "closed", merged_at: "2026-11-02T00:00:00Z", head: {ref: "\($p)-i14-issue"}}]' > "$TMP/p.json"
+  pulls "$TMP/p.json"
+  load_task_prs || fail "prime"
+  eq "$(find_task_pr x 12)" "merged #1" "local mode counts its own -t PRs, merged included"
+  eq "$(find_task_pr x 13)" "open #2" "open -t PR"
+  eq "$(find_task_pr x 14)" "" "a merged -i PR isn't a local task's PR"
+  pr_checks_on || fail "local mode checks PRs once the list loaded"
+  TASK_PR_CACHE=""; pr_checks_on && fail "local mode skips PR checks when the list didn't load"
+  return 0
+}
+test_merged_open_tasks() {
+  TASK_PR_CACHE="" TS_NUMERIC_IDS=1 TASK_SOURCE=local
+  jq -n --arg p "$P" '[
+    {number: 44, state: "closed", merged_at: "2026-12-01T00:00:00Z", head: {ref: "\($p)-t12-ci"}},
+    {number: 45, state: "open", merged_at: null, head: {ref: "\($p)-t13-zips"}}]' > "$TMP/p.json"
+  pulls "$TMP/p.json"; load_task_prs || fail "prime"
+  local out; out="$(merged_open_tasks $'12\tlead-search\tf' $'13\tlead-search\tf' $'20\tlead-search\tf')"
+  eq "$out" "- #12: PR #44 merged, but the task is still open in TASKS.md" "only the merged one"
+  TASK_SOURCE=github; eq "$(merged_open_tasks $'12\tlead-search\tf')" "" "remote modes sweep issues themselves"
+}
+test_only_order_local_skips_merged_predecessor() {
+  TASK_PR_CACHE="" TS_NUMERIC_IDS=1 TASK_SOURCE=local
+  jq -n --arg p "$P" '[{number: 44, state: "closed", merged_at: "2026-12-01T00:00:00Z", head: {ref: "\($p)-t12-ci"}}]' > "$TMP/p.json"
+  pulls "$TMP/p.json"; load_task_prs || fail "prime"
+  ONLY=20; eq "$(only_order $'12\tlead-search\ta' $'20\tlead-search\tb' 2>/dev/null)" $'20\tlead-search\tb' "a merged earlier task doesn't block --only"
+  TASK_PR_CACHE="[]"; only_order $'12\tlead-search\ta' $'20\tlead-search\tb' >/dev/null 2>&1 && fail "an open earlier task with no PR still blocks"
+  return 0
 }
 test_find_task_pr_failure() {
   TASK_PR_CACHE="" TS_NUMERIC_IDS=1; pulls '!1 HTTP 401'
@@ -122,6 +155,9 @@ test_housekeeping_prompts() {
   local p
   TASK_SOURCE=local; p="$(build_housekeeping_prompt "TASK_RESULT: #1" "" 2 " --keep a")"
   has "$p" "-f head=overnight/<YYYY-MM-DD>/r2-housekeeping -f base=main"; has "$p" "repos/acme/app/pulls/<number>"; no_graphql "$p"
+  lacks "$p" "earlier run's housekeeping never ran"
+  p="$(build_housekeeping_prompt "" "" 2 "" "" "- #12: PR #44 merged, but the task is still open in TASKS.md")"
+  has "$p" "earlier run's housekeeping never ran"; has "$p" "- #12: PR #44 merged"; has "$p" "count it in tasksCompleted"; no_graphql "$p"
   TASK_SOURCE=github; p="$(build_housekeeping_prompt "" "" 2 "" /tmp/n)"
   has "$p" "gh api -X PATCH repos/acme/tracker/issues/<n> -f state=closed -f state_reason=completed -f 'labels[]=<kept label>' -f 'labels[]=nl:overnight'"
   has "$p" "repos/acme/tracker/issues?state=all&labels=nl:stack-notes"; has "$p" "repos/acme/tracker/milestones/<number> -f state=closed"
