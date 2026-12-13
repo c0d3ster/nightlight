@@ -94,7 +94,8 @@ Every script has a `pnpm` alias that takes the same args.
 - `--override-prompt "<text>"` runs one bare session with no task loop or housekeeping.
 - **Stopping:** Ctrl+C stops the run and kills its sessions. Closing the window on Windows doesn't, and the next run refuses to start until you pass `--force`.
 - **Usage limits:** if the five-hour usage window runs out, the run sleeps until it resets and retries, up to 3 times per task. A weekly limit counts as a failure.
-- **Failures:** two failed dispatches in a row stop that repo's run.
+- **Failures:** two failed dispatches in a row stop that repo's tasks. Housekeeping still runs for what finished, and a failed housekeeping session is retried once.
+- **Missed housekeeping:** if a run is interrupted before housekeeping, the next run catches up. In every task source, tasks whose PR already merged are skipped and housekeeping archives or closes them.
 - **Stacks:** tasks don't wait for review. Each task builds on the previous task's branch, even when that one needs a human step.
 
 Live output shows one `=== session started ===` / `=== session done ===` pair per task. A `gh api -X POST .../pulls` line means a PR was opened. Logs go to `logs/<repo>/<date>/`, named like the branches: `r<R>-<PP>-<t|i><NN>-<slug>.{jsonl,log,stderr.log}`, with `i` for issue tasks. Housekeeping gets its own set, and `r<R>-run.log` holds the whole run.

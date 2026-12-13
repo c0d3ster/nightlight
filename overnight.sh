@@ -321,7 +321,7 @@ on_exit() {
 
 on_interrupt() {
   echo ""
-  echo "interrupted: stopping this run"
+  echo "interrupted: stopping this run (housekeeping didn't run; the next run archives any task PRs that merge before then)"
   on_exit
   exit 130
 }
@@ -404,11 +404,32 @@ load_task_prs() {
     '{number, state, merged_at, head: {ref: .head.ref}}' 2>/dev/null)" \
     || { TASK_PR_CACHE=""; return 1; }
 }
+# Whether PR lookups gate dispatch. Remote modes always check (a failed lookup
+# skips the task). Local mode checks when the PR list loaded, so a task whose PR
+# an earlier run opened or merged isn't built twice; when the list can't load,
+# local mode dispatches as before rather than stopping the run.
+pr_checks_on() { [[ "$TASK_SOURCE" != local || -n "$TASK_PR_CACHE" ]]; }
+
+# Local mode: open tasks whose PR already merged, which means an earlier run's
+# housekeeping never ran (aborted, interrupted or failed). Housekeeping archives
+# them. Prints "- #<n>: ..." lines; prints nothing when the PR list didn't load.
+merged_open_tasks() {
+  local rec num pr
+  [[ "$TASK_SOURCE" == local && -n "$TASK_PR_CACHE" ]] || return 0
+  for rec in "$@"; do
+    IFS=$'\t' read -r num _ _ <<< "$rec"
+    pr="$(find_task_pr "" "$num")" || continue
+    [[ "$pr" == merged* ]] && echo "- #$num: PR ${pr#merged } merged, but the task is still open in TASKS.md"
+  done
+  return 0
+}
+
 find_task_pr() {
   local repo_path="$1" num="$2"
   [[ -n "$TASK_PR_CACHE" ]] || load_task_prs || return 1
   local pre="^overnight/[0-9]{4}-[0-9]{2}-[0-9]{2}/r[0-9]+-[0-9]+-"
-  jq -r --arg re "${pre}i$num-" --arg legacy "${pre}t$num-" --argjson numeric "$([[ "$TS_NUMERIC_IDS" == 1 ]] && echo true || echo false)" '
+  local tok other; tok="$(task_branch_token)"; [[ "$tok" == i ]] && other=t || other=i
+  jq -r --arg re "${pre}$tok$num-" --arg legacy "${pre}$other$num-" --argjson numeric "$([[ "$TS_NUMERIC_IDS" == 1 ]] && echo true || echo false)" '
     [.[] | (if .merged_at then "merged" else .state end) as $st | . + {st: $st}
       | select((.head.ref | test($re; "i"))
         or (($st == "open" or ($numeric | not)) and (.head.ref | test($legacy; "i"))))]
@@ -695,7 +716,7 @@ Use status=done when the PR is open and every acceptance criterion is met; statu
 # dispatched task's TASK_RESULT line (collected by the caller across the
 # loop), plus which tasks were filtered out and left untouched this run.
 build_housekeeping_prompt() {
-  local run_summary="$1" skipped_summary="$2" run="$3" keep_args="${4:-}" notes_dir="${5:-}"
+  local run_summary="$1" skipped_summary="$2" run="$3" keep_args="${4:-}" notes_dir="${5:-}" merged_summary="${6:-}"
   if [[ "$TASK_SOURCE" == "github" ]]; then
     build_housekeeping_prompt_github "$run_summary" "$skipped_summary" "$run" "$keep_args" "$notes_dir"
     return
@@ -714,6 +735,13 @@ ${run_summary:-"(no tasks were attempted this run)"}"
 
 Tasks NOT attempted this run (filtered out by --stack/--stop-after/--limit) -- leave these exactly as-is in TASKS.md, they are neither done nor blocked, just out of scope this run:
 $skipped_summary"
+  fi
+
+  if [[ -n "$merged_summary" ]]; then
+    p="$p
+
+Tasks still open in TASKS.md whose task PR already merged -- an earlier run's housekeeping never ran for them (aborted, interrupted or failed). They are complete: confirm each PR with \`gh api repos/<owner>/<repo>/pulls/<PR> --jq '{state, merged_at}'\`, then archive it to this run's docs/tasks-archive/<YYYY-MM-DD>.md (task number, text, PR chain, and a note that an earlier run's housekeeping missed it), remove its line from TASKS.md, and count it in tasksCompleted. This applies even when the line above lists it as out of scope this run:
+$merged_summary"
   fi
 
   p="$p
@@ -1152,7 +1180,7 @@ only_order() {
       IFS=$'\t' read -r rid rstack _ <<< "${recs[j]}"; rid="${rid^^}"
       [[ "$rstack" == "$stack" ]] || continue
       [[ -n "${pos_of[$rid]:-}" && ${pos_of[$rid]} -lt $i ]] && continue
-      [[ -z "${pos_of[$rid]:-}" && "$TASK_SOURCE" != local && -n "$(find_task_pr "" "$rid" 2>/dev/null)" ]] && continue
+      [[ -z "${pos_of[$rid]:-}" ]] && pr_checks_on && [[ -n "$(find_task_pr "" "$rid" 2>/dev/null)" ]] && continue
       echo "error: --only: $id is in stack '$stack' after open task $rid; list $rid before it" >&2
       return 1
     done
@@ -1171,7 +1199,7 @@ dry_run_repo() {
   done < <(ts_list_tasks "$repo_path" "$blockdir")
   GH_REPO_SLUG="$(gh_slug "$repo_path" 2>/dev/null)" || GH_REPO_SLUG=""
   TASK_PR_CACHE=""
-  [[ "$TASK_SOURCE" == local ]] || load_task_prs || true
+  load_task_prs || [[ "$TASK_SOURCE" != local ]] || echo "warn: $name: can't list PRs, skipping the PR checks for local tasks" >&2
   if [[ -n "$ONLY" && ${#recs[@]} -gt 0 ]]; then
     local kept; kept="$(only_order "${recs[@]}")" || { rm -rf "$blockdir"; return 1; }
     recs=(); [[ -z "$kept" ]] || mapfile -t recs <<< "$kept"
@@ -1179,7 +1207,7 @@ dry_run_repo() {
   for rec in "${recs[@]}"; do
     IFS=$'\t' read -r num stack blockfile <<< "$rec"
     [[ -z "$(out_of_scope "$num" "$stack" "$n")" ]] || continue
-    if [[ "$TASK_SOURCE" != local ]]; then
+    if pr_checks_on; then
       pr="$(find_task_pr "$repo_path" "$num")" || { echo "warn: $name: can't list PRs, a run would skip $num" >&2; continue; }
       [[ -z "$pr" ]] || { echo "skip: $name $num already has a PR ($pr)" >&2; continue; }
     fi
@@ -1296,7 +1324,9 @@ run_repo() {
   # every lookup fail, and a failed lookup is always treated conservatively.
   GH_REPO_SLUG="$(gh_slug "$repo_path" 2>/dev/null)" || GH_REPO_SLUG=""
   TASK_PR_CACHE=""
-  [[ "$TASK_SOURCE" == local ]] || { progress "$name: loading open PRs"; load_task_prs || true; }
+  progress "$name: loading PRs"
+  load_task_prs || [[ "$TASK_SOURCE" != local ]] || echo "warn: $name: can't list PRs, skipping the PR checks for local tasks"
+  local merged_summary; merged_summary="$(merged_open_tasks "${task_records[@]}")"
 
   if [[ -n "$ONLY" ]]; then
     local kept; kept="$(only_order "${task_records[@]}")" || { rm -rf "$blockdir"; end_repo; return 1; }
@@ -1311,7 +1341,7 @@ run_repo() {
   fi
 
   local -A stack_branch=()
-  local attempted=0 pr_skipped=0 consecutive_failures=0
+  local attempted=0 pr_skipped=0 consecutive_failures=0 aborted=0
   local run_summary="" skipped_summary="" ran_keep_args=""
   local session_calls=0 session_cost=0 session_duration=0 session_turns=0 session_cache_read=0 session_cache_creation=0 session_input=0 session_output=0
 
@@ -1360,7 +1390,7 @@ run_repo() {
       continue
     fi
 
-    if [[ "$TASK_SOURCE" == github || "$TASK_SOURCE" == linear ]]; then
+    if pr_checks_on; then
       local existing_pr
       progress "task #$num: checking for an existing PR"
       if ! existing_pr="$(find_task_pr "$repo_path" "$num")"; then
@@ -1428,16 +1458,16 @@ run_repo() {
       consecutive_failures=$((consecutive_failures+1))
       echo "warn: claude exited non-zero for task #$num -- check $errlog"
       if [[ "$consecutive_failures" -ge 2 ]]; then
-        echo "error: two consecutive dispatch failures for $name, aborting this repo's run"
+        echo "error: two consecutive dispatch failures for $name, stopping this repo's tasks (housekeeping still runs)"
         update_stats "$name" "$DISPATCH_TMP_RAW"
         accumulate_session
         record_task_entry "$num" "$task_title" "dispatch-error"
-        record_session_totals "$name" "$session_calls" "$session_cost" "$session_duration" "$session_turns" "$session_cache_read" "$session_cache_creation" "$session_input" "$session_output" "$(printf '%s\n' "${session_task_entries[@]}" | jq -s '.')"
         rm -f "$DISPATCH_TMP_RAW"
         [[ -s "$errlog" ]] || rm -f "$errlog"
-        rm -rf "$blockdir"
-        end_repo
-        return 1
+        run_summary="$run_summary
+TASK_RESULT: $(ts_task_result_label "$num") status=unknown branch=unknown pr=unknown note=\"dispatch failed twice in a row; the run stopped here -- check its branch/PR state manually\""
+        aborted=1
+        break
       fi
     fi
     update_stats "$name" "$DISPATCH_TMP_RAW"
@@ -1486,7 +1516,7 @@ $task_result"
   rm -rf "$blockdir"
 
   # Tasks skipped for an existing PR still need housekeeping's merged-PR sweep.
-  if [[ "$attempted" -eq 0 && "$pr_skipped" -eq 0 ]]; then
+  if [[ "$attempted" -eq 0 && "$pr_skipped" -eq 0 && "$aborted" -eq 0 && -z "$merged_summary" ]]; then
     echo "skip: $name (every task filtered out this run, nothing to house-keep)"
     end_repo
     return 0
@@ -1500,13 +1530,19 @@ $task_result"
     mkdir -p "$notes_dir"
     ts_stack_notes_export "$repo_path" "$notes_dir" || echo "warn: couldn't export tracker stack notes, the sweep will see none"
   fi
-  local housekeeping_prompt; housekeeping_prompt="$(build_housekeeping_prompt "$run_summary" "$skipped_summary" "$run_num" "$ran_keep_args" "$notes_dir")"
+  local housekeeping_prompt; housekeeping_prompt="$(build_housekeeping_prompt "$run_summary" "$skipped_summary" "$run_num" "$ran_keep_args" "$notes_dir" "$merged_summary")"
   echo "--- dispatching housekeeping ---"
   local hk_base="$logdir/r$run_num-housekeeping"
   local errlog="$hk_base.stderr.log"
   progress "$name: starting housekeeping (log: $hk_base.log)"
-  dispatch "$housekeeping_prompt" "$repo_path" "$hk_base.jsonl" "$hk_base.log" "$errlog" "$run_log" \
-    || echo "warn: claude exited non-zero for $name's housekeeping session -- check $errlog"
+  if ! dispatch "$housekeeping_prompt" "$repo_path" "$hk_base.jsonl" "$hk_base.log" "$errlog" "$run_log"; then
+    echo "warn: claude exited non-zero for $name's housekeeping session, retrying once -- check $errlog"
+    update_stats "$name" "$DISPATCH_TMP_RAW"
+    accumulate_session
+    rm -f "$DISPATCH_TMP_RAW"
+    dispatch "$housekeeping_prompt" "$repo_path" "$hk_base.retry.jsonl" "$hk_base.retry.log" "$errlog" "$run_log" \
+      || echo "warn: $name's housekeeping failed twice; the next run catches up on merged tasks -- check $errlog"
+  fi
   update_stats "$name" "$DISPATCH_TMP_RAW"
   accumulate_session
   rm -f "$DISPATCH_TMP_RAW"
@@ -1516,6 +1552,7 @@ $task_result"
 
   [[ -s "$errlog" ]] || rm -f "$errlog"
   end_repo
+  return "$aborted"
 }
 
 # bash reads this file as it runs, and dogfooding runs swap overnight.sh under
