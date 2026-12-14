@@ -83,9 +83,25 @@
       "mcp__claude-artifacts__get_artifact",
       "mcp__claude-artifacts__list_files",
       "mcp__claude-artifacts__read_file",
-      "mcp__claude-artifacts__read_artifact", 
+      "mcp__claude-artifacts__read_artifact",
       "mcp__claude_ai_Claude_Docs__read",
-      "mcp__claude_ai_Claude_Docs__batch"
+      "mcp__claude_ai_Claude_Docs__batch",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_navigate_back",
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_evaluate",
+      "mcp__playwright__browser_find",
+      "mcp__playwright__browser_wait_for",
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_hover",
+      "mcp__playwright__browser_press_key",
+      "mcp__playwright__browser_resize",
+      "mcp__playwright__browser_tabs",
+      "mcp__playwright__browser_console_messages",
+      "mcp__playwright__browser_network_requests",
+      "mcp__playwright__browser_network_request",
+      "mcp__playwright__browser_close"
     ],
     "deny": [
       "Bash(git push * main*)",
@@ -140,7 +156,9 @@
       "mcp__linear__delete_comment",
       "mcp__linear__delete_attachment",
       "mcp__linear__delete_status_update",
-      "mcp__linear__delete_diff_comment"
+      "mcp__linear__delete_diff_comment",
+      "mcp__playwright__browser_run_code_unsafe",
+      "mcp__playwright__browser_file_upload"
     ]
   }
 }
