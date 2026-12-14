@@ -59,6 +59,7 @@ Per PR, from its `/code-review` result:
 1. Drop a finding that repeats a Phase 3 item (same code, same problem), and one about lines outside the PR's own diff (`git -C <repo> diff --stat <own_base> origin/<head>`); list the second kind as pre-existing in the report.
 2. Fix-worthy: findings `/code-review` marks important (a bug the change adds). Nits and pre-existing issues go in the report only.
 3. Acceptance criteria. On an `overnight/` branch, the token after the position (`-t<n>-` local, `-i<n>-` issue) names the task. Local: grep `#<n>` in TASKS.md on the default branch, else `docs/tasks-archive/`. GitHub mode: `gh api repos/<owner/repo>/issues/<n> --jq '{title, body}'`. Check each criterion against the diff stat and targeted `git -C <repo> grep -n <pattern> origin/<head>` or `git show origin/<head>:<path>`; don't read whole trees. A clearly unmet criterion is fix-worthy; an unclear one goes in the report. No task: skip this step.
+4. Show the triage before any fix: one table per PR, bottom-up, with each finding's verdict (fix, report only as nit / pre-existing / duplicate of a Phase 3 item, unmet or unclear criterion), file:line, and a one-line claim in plain words. Then say which PRs are held regardless (and why), so it's clear which fixes still won't make a PR mergeable. Continue to Phase 6 without waiting.
 
 ## Phase 6: fix
 
