@@ -75,7 +75,15 @@ rules/overnight.md   the overnight workflow rules, passed to every runner sessio
 
 ## Names
 
-Skills are `/nightlight:<skill>` and agents `nightlight:<agent>`. Bare names keep working where no other skill takes them, but docs, scripts and skill text use the namespaced form. `nightlight` is a permanent name once published: the directory refuses renames.
+Skills are `/nightlight:<skill>` and agents `nightlight:<agent>`. Docs, scripts and skill text use the namespaced form. `nightlight` is a permanent name once published: the directory refuses renames.
+
+Bare names keep working for every user, not just contributors: `/plan-tasks` runs `/nightlight:plan-tasks` because each SKILL.md sets `name:` in its frontmatter, and Claude Code lets a plugin skill with a `name:` answer to the bare name unless another command already uses it ([skills docs](https://code.claude.com/docs/en/skills)). Every skill must keep its `name:` field. The bare name goes to something else when:
+
+- the user has a personal (`~/.claude/skills`) or project (`.claude/skills`) skill with that name, which wins;
+- another installed plugin ships a skill with that name (the docs don't say which plugin wins);
+- a built-in or existing command already uses the name.
+
+Generic names (`/overnight`, `/review-prs`, `/write-prd`) are likelier to collide than `/plan-tasks` or `/discover-tasks`. That is why nightlight's own references use the prefix. Leftover `install.sh` symlinks in `~/.claude/skills` count as personal skills and take the bare names, so `install.sh --unlink` (M4) is what hands them back to the plugin. M1 should check that the bare `/nightlight` works, since that skill has the same name as the plugin.
 
 ## Install and updates
 
