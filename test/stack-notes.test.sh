@@ -47,6 +47,17 @@ test_closed_unmerged_and_gh_failure() {
   has "$out" "kept done: overnight/d/r1-01-t1-a is closed"; has "$out" "kept done: gh could not read the PR for overnight/d/r1-02-t2-b"
   eq "$(git -C "$C" diff --cached --name-only)" "" "nothing staged"
 }
+test_unreachable_origin_keeps_entry() {
+  setup
+  echo '[]' > "$TMP/none.json"
+  prs overnight/d/r1-01-t1-a closed "$M"
+  route "GET repos/acme/app/pulls?state=all&head=$(gh_uri acme:overnight/d/r1-02-t2-b)&per_page=100" "$TMP/none.json"
+  git -C "$C" branch -qD overnight/d/r1-02-t2-b
+  git -C "$C" remote set-url origin "$TMP/gone/acme/app.git"
+  local out; out="$(bash "$NL/lib/stack-notes.sh" "$C")"
+  lacks "$out" "ignored-stale" "an ls-remote failure isn't proof the branch is gone"
+  has "$out" "kept done: overnight/d/r1-02-t2-b has no PR"
+}
 test_stale_entry_ignored() {
   setup
   echo '[]' > "$TMP/none.json"

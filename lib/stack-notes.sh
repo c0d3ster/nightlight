@@ -30,6 +30,7 @@
 
 set -u
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/github.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/git.sh"
 
 repo="${1:?usage: stack-notes.sh <repo-path> [--keep <stack>]...}"
 shift
@@ -84,11 +85,14 @@ while IFS= read -r stack; do
     fi
     if [[ "$pr" == null ]]; then
       # A discarded retry attempt leaves an entry whose branch is gone and never
-      # had a PR; it must not hold the stack open.
-      if ! git -C "$repo" show-ref --verify --quiet "refs/heads/$branch" \
-        && ! git -C "$repo" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-        echo "ignored-stale $branch (no branch, no PR)"
-        continue
+      # had a PR; it must not hold the stack open. Only ls-remote's "no match"
+      # (exit 2) counts as gone: a timeout or network error keeps the entry.
+      if ! nl_git -C "$repo" show-ref --verify --quiet "refs/heads/$branch"; then
+        rc=0; nl_git -C "$repo" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1 || rc=$?
+        if [[ "$rc" == 2 ]]; then
+          echo "ignored-stale $branch (no branch, no PR)"
+          continue
+        fi
       fi
       echo "kept $stack: $branch has no PR"
       all_merged=0
@@ -101,7 +105,7 @@ while IFS= read -r stack; do
       continue
     fi
     git -C "$repo" branch -D "$branch" >/dev/null 2>&1 && echo "deleted-branch $branch (local)"
-    if git -C "$repo" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+    if nl_git -C "$repo" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
       if err="$(gh_delete_branch "$repo" "$branch" 2>&1)"; then
         [[ -n "$err" ]] && echo "$err"
         echo "deleted-branch $branch (origin)"

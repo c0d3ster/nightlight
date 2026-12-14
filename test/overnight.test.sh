@@ -4,6 +4,7 @@
 source "$(dirname "$0")/helpers.sh"
 source "$NL/lib/task-source.sh"
 source "$NL/lib/task-source-github.sh"
+source "$NL/lib/git.sh"
 for fn in task_branch_token find_orphan_branches load_task_prs find_task_pr resolve_base_branch stack_branch_is_live \
   gh_prompt_prs gh_prompt_pr_create test_cmd_prompt build_task_prompt build_housekeeping_prompt \
   build_housekeeping_prompt_github build_housekeeping_prompt_linear out_of_scope only_order dry_run_repo pr_checks_on merged_open_tasks; do

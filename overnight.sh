@@ -54,6 +54,7 @@ source lib/setup.sh && nl_setup
 source lib/task-source.sh
 source lib/test-cmd.sh
 source lib/settings.sh
+source lib/git.sh
 # The C:/ form on Windows: prompts name nightlight's scripts by this path, and
 # Claude Code's path checks reject /c/ paths.
 NL="$(nl_abspath .)"
@@ -334,10 +335,10 @@ trap on_exit EXIT
 default_branch() {
   local repo_path="$1"
   local ref
-  ref="$(git -C "$repo_path" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" \
+  ref="$(nl_git -C "$repo_path" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" \
     && { echo "${ref#origin/}"; return 0; }
-  git -C "$repo_path" show-ref --verify --quiet refs/heads/main && { echo main; return 0; }
-  git -C "$repo_path" show-ref --verify --quiet refs/heads/master && { echo master; return 0; }
+  nl_git -C "$repo_path" show-ref --verify --quiet refs/heads/main && { echo main; return 0; }
+  nl_git -C "$repo_path" show-ref --verify --quiet refs/heads/master && { echo master; return 0; }
   echo "error: could not determine default branch for $repo_path (no origin/HEAD, no main, no master)" >&2
   return 1
 }
@@ -348,10 +349,10 @@ default_branch() {
 # same-date runs from colliding on branch names and sorting into each other.
 next_run_number() {
   local repo_path="$1" date="$2" max=0 n
-  git -C "$repo_path" fetch --quiet origin 2>/dev/null || true
+  nl_git -C "$repo_path" fetch --quiet origin 2>/dev/null || true
   while IFS= read -r n; do
     (( n > max )) && max=$n
-  done < <(git -C "$repo_path" branch -a --list "*overnight/$date/r*" \
+  done < <(nl_git -C "$repo_path" branch -a --list "*overnight/$date/r*" \
     | sed -nE "s#.*overnight/$date/r([0-9]+)-.*#\\1#p")
   echo $((max+1))
 }
@@ -380,7 +381,7 @@ find_orphan_branches() {
     [[ "${b,,}" =~ ${re,,} ]] || continue
     pr="$(gh_branch_pr "$GH_REPO_SLUG" "$b" 2>/dev/null)" || continue
     [[ "$pr" == null ]] && echo "$b"
-  done < <(git -C "$repo_path" for-each-ref --format='%(refname:short)' refs/heads/overnight refs/remotes/origin/overnight | sed 's#^origin/##' | sort -u)
+  done < <(nl_git -C "$repo_path" for-each-ref --format='%(refname:short)' refs/heads/overnight refs/remotes/origin/overnight | sed 's#^origin/##' | sort -u)
 }
 
 # GitHub and Linear modes: an issue stays open until its task PR merges, so a
@@ -445,10 +446,10 @@ discard_orphan_branches() {
   shift 2
   git -C "$repo_path" checkout --quiet "$default_branch" || return 1
   for b in "$@"; do
-    if git -C "$repo_path" rev-parse --verify --quiet "refs/heads/$b" >/dev/null; then
+    if nl_git -C "$repo_path" rev-parse --verify --quiet "refs/heads/$b" >/dev/null; then
       git -C "$repo_path" branch -D "$b" >/dev/null || continue
     fi
-    if git -C "$repo_path" ls-remote --exit-code --heads origin "$b" >/dev/null 2>&1; then
+    if nl_git -C "$repo_path" ls-remote --exit-code --heads origin "$b" >/dev/null 2>&1; then
       git -C "$repo_path" push --quiet origin --delete "$b" 2>/dev/null || true
     fi
     echo "$b"
@@ -488,9 +489,9 @@ resolve_base_branch() {
     local prior_branch
     prior_branch="$(grep '^Branch: ' <<< "$notes_text" | tail -n1 | sed 's/^Branch: //')"
     if [[ -n "$prior_branch" ]]; then
-      git -C "$repo_path" fetch --quiet origin "$prior_branch" 2>/dev/null || true
-      if git -C "$repo_path" show-ref --verify --quiet "refs/heads/$prior_branch" \
-        || git -C "$repo_path" show-ref --verify --quiet "refs/remotes/origin/$prior_branch"; then
+      nl_git -C "$repo_path" fetch --quiet origin "$prior_branch" 2>/dev/null || true
+      if nl_git -C "$repo_path" show-ref --verify --quiet "refs/heads/$prior_branch" \
+        || nl_git -C "$repo_path" show-ref --verify --quiet "refs/remotes/origin/$prior_branch"; then
         local merged_at
         merged_at="$(gh_branch_pr "$GH_REPO_SLUG" "$prior_branch" 2>/dev/null | jq -r '.merged_at // empty')"
         if [[ -n "$merged_at" ]]; then
@@ -530,8 +531,8 @@ extract_latest_stack_note() {
 # a PR and stay live. A gh failure counts as live (never drop an entry on doubt).
 stack_branch_is_live() {
   local repo_path="$1" b="$2" n
-  git -C "$repo_path" show-ref --verify --quiet "refs/heads/$b" && return 0
-  git -C "$repo_path" show-ref --verify --quiet "refs/remotes/origin/$b" && return 0
+  nl_git -C "$repo_path" show-ref --verify --quiet "refs/heads/$b" && return 0
+  nl_git -C "$repo_path" show-ref --verify --quiet "refs/remotes/origin/$b" && return 0
   n="$(gh_branch_pr "$GH_REPO_SLUG" "$b" 2>/dev/null)" || return 0
   [[ "$n" != null ]]
 }
@@ -541,7 +542,7 @@ stack_branch_is_live() {
 # stay. Prints the kept text.
 filter_live_entries() {
   local repo_path="$1" block="" line
-  git -C "$repo_path" fetch --quiet --prune origin 2>/dev/null || true
+  nl_git -C "$repo_path" fetch --quiet --prune origin 2>/dev/null || true
   flush_block() {
     [[ -n "$block" ]] || return 0
     local b; b="$(sed -n 's/^Branch: //p' <<< "$block" | head -n1)"
@@ -1499,7 +1500,7 @@ $task_result"
     local reported_branch
     reported_branch="$(sed -n "s/^TASK_RESULT: [^ ]* status=[^ ]* branch=\\([^ ]*\\).*/\\1/p" <<< "$task_result")"
     if [[ -n "$reported_branch" && "$reported_branch" != "none" && "$reported_branch" != "unknown" ]]; then
-      if git -C "$repo_path" show-ref --verify --quiet "refs/heads/$reported_branch"; then
+      if nl_git -C "$repo_path" show-ref --verify --quiet "refs/heads/$reported_branch"; then
         stack_branch["$stack"]="$reported_branch"
       else
         echo "warn: task #$num reported branch '$reported_branch', which doesn't exist locally -- stack '$stack' keeps its previous base"
