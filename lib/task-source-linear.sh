@@ -280,8 +280,8 @@ ts_linear_ledger_prune() {
 }
 
 # Optional grouping hooks (docs/prd/task-sources.md, "Linear"). A Linear
-# milestone lives inside a Project and is created only by /plan-tasks through
-# the MCP tools (save_project, save_milestone, save_issue), so the shell side
+# milestone lives inside a Project and is created only by /nightlight:plan-tasks
+# through the MCP tools (save_project, save_milestone, save_issue), so the shell side
 # has nothing to do: both stay no-ops, and callers need no declare -F guard.
 # save_milestone has no state parameter, so Linear derives a milestone's
 # completed or open status from its issues; there is nothing to close or reopen.
@@ -313,8 +313,8 @@ ts_open_stacks() {
 
 # ---- Stack notes held by the tracker (docs/prd/task-sources.md, "Housekeeping") ----
 # One Linear document per non-solo stack, titled "stack-notes: <stack>", attached
-# to the stack's project (found through its milestone, see /plan-tasks) or, with
-# no project, to the team. Each task appends its entry with save_document's
+# to the stack's project (found through its milestone, see /nightlight:plan-tasks)
+# or, with no project, to the team. Each task appends its entry with save_document's
 # atomic append patch. A finished stack's document is retitled
 # "[done] stack-notes: <stack>". Reads are GraphQL here; writes stay in the
 # claude -p subprocess (MCP).

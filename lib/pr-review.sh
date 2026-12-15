@@ -18,8 +18,8 @@
 #                                              overnight PR (JSON: id, state, pr,
 #                                              url, merged_at), all or just these
 #
-# /review-prs runs its GitHub and git plumbing through here. "Own commit range":
-# a stacked PR's diff against its base is only its own work, but once a parent
+# /nightlight:review-prs runs its GitHub and git plumbing through here. "Own
+# commit range": a stacked PR's diff against its base is only its own work, but once a parent
 # was rebase-merged without a restack, the child's branch still carries the
 # parent's old commits, and GitHub shows them in its diff. `git cherry` finds
 # those (their patches are already on the base): such a PR is stale, and

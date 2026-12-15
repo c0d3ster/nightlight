@@ -2,8 +2,8 @@
 # usage: bash lib/new-window.sh "<command line>"
 #
 # Runs a command line in a new terminal window, from nightlight's root, and
-# returns at once. /nightlight launches overnight this way so the run shows its
-# live output in a window you can watch, instead of hiding inside the agent's
+# returns at once. /nightlight:overnight launches the run this way so it shows
+# its live output in a window you can watch, instead of hiding inside the agent's
 # session and dying with it. Pass a whole `;` chain to run several repos one
 # after another in one window.
 #

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The target repo's test command. Setup (/migrate-tasks, /plan-tasks) saves it
-# as "testCommand" in docs/nightlight-meta.json after you confirm it; with none
-# saved, overnight detects it from the repo's files instead of failing.
+# The target repo's test command. Setup (/nightlight:migrate-tasks,
+# /nightlight:plan-tasks) saves it as "testCommand" in docs/nightlight-meta.json
+# after you confirm it; with none saved, overnight detects it from the repo's
+# files instead of failing.
 # CLI: bash lib/test-cmd.sh <repo> prints the detected command (empty if none).
 
 # nl_detect_test_cmd <repo>: prints the first match, or nothing.
