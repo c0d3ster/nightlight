@@ -14,6 +14,8 @@
 # for its summary; closing it early stops the command. With no terminal to
 # open (headless Linux, mintty missing), prints a command to run instead.
 
+source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
+
 # The script the window runs: the command, then a pause showing its status.
 nl_window_script() {
   local nl="$1" cmd="$2"
@@ -23,10 +25,12 @@ nl_window_script() {
 
 nl_open_window() {
   local cmd="${1:?usage: new-window.sh \"<command line>\"}"
-  local nl script term as icon launched=0
+  local nl state script term as icon launched=0
   nl="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  mkdir -p "$nl/logs"
-  script="$nl/logs/new-window-$(date +%Y%m%d-%H%M%S)-$$.sh"
+  # At the state dir's top, not in logs/: a logs/ made here would get in the way
+  # of moving an older clone's logs/ in (nl_state's notice).
+  state="$(nl_state_dir)" || return 1
+  script="$state/new-window-$(date +%Y%m%d-%H%M%S)-$$.sh"
   nl_window_script "$nl" "$cmd" > "$script"
 
   case "$(uname -s)" in

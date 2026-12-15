@@ -36,6 +36,12 @@ test_dogfooding_keeps_edits() {
   lacks "$(deny_rules "$(nl_settings "$NL/..")")" 'Edit(/' "a parent dir holding nightlight"
   lacks "$(deny_rules "$(nl_settings --add-dir "$NL")")" 'Edit(/' "flags skipped"
 }
+test_state_dir_env_is_denied() {
+  mkdir -p "$TMP/state"
+  local rules; rules="$(deny_rules "$(NL_STATE="$TMP/state" nl_settings "$TMP")")"
+  has "$rules" "Read(/$(cd "$TMP/state" && pwd -P)/.env)"
+  has "$rules" "Read(/$(cd "$TMP/state" && pwd -P)/.env.*)"
+}
 test_installed_plugin_is_off() {
   local out; out="$(nl_settings "$TMP")"
   eq "$(jq -c '.enabledPlugins | [.["nightlight@nightlight"], .["nightlight@synced"]]' <<< "$out")" '[false,false]' "both plugin ids off"

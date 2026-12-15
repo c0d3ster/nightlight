@@ -35,7 +35,8 @@ t() {
   local out
   out="$(
     TMP="$(mktemp -d)"; GH_STUB_DIR="$TMP/stub"; mkdir -p "$GH_STUB_DIR"; : > "$GH_STUB_DIR/routes"
-    export TMP GH_STUB_DIR; TEST_OK=1
+    NIGHTLIGHT_STATE_DIR="$TMP/state" # never the real one, which holds your .env
+    export TMP GH_STUB_DIR NIGHTLIGHT_STATE_DIR; TEST_OK=1
     "$2" 2>"$TMP/stderr"
     STDERR="$(cat "$TMP/stderr")"
     [[ "$TEST_OK" == 1 ]] || { echo "    stderr: ${STDERR:0:600}"; rm -rf "$TMP"; exit 1; }

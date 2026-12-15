@@ -2,6 +2,7 @@
 # Shared task-source loader, sourced by overnight.sh, plan.sh and the skills.
 # Modules load from this file's own directory, so any cwd works.
 NL_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$NL_LIB/paths.sh"
 source "$NL_LIB/env.sh"
 source "$NL_LIB/github.sh"
 
@@ -35,7 +36,7 @@ load_task_source() {
   local repo_path="$1" meta="$1/docs/nightlight-meta.json" json=""
   TASK_SOURCE=local TS_GITHUB_REPO="" TS_LINEAR_TEAM_ID="" TS_LINEAR_STATUSES_JSON="{}" TS_LABELS_JSON="{}"
   # The model every claude -p session for this repo runs on: the meta's
-  # "model", else NIGHTLIGHT_MODEL from nightlight's .env (your plan is about
+  # "model", else NIGHTLIGHT_MODEL from the state dir's .env (your plan is about
   # you, not the repo), else sonnet, the cost/quality default. An alias (opus,
   # sonnet, haiku) follows the newest release of that family.
   NL_MODEL="${NIGHTLIGHT_MODEL:-sonnet}"
@@ -59,7 +60,8 @@ load_task_source() {
       TS_LINEAR_TEAM_ID="$(jq -r '.linear.teamId // empty' <<< "$json")"
       TS_LINEAR_STATUSES_JSON="$(jq -c '.linear.statuses // {}' <<< "$json")"
       [[ -n "$TS_LINEAR_TEAM_ID" ]] || { echo "error: taskSource is \"linear\" but linear.teamId is missing in $meta"; return 1; }
-      LINEAR_API_KEY="$(env_get LINEAR_API_KEY "$repo_path" .)" || { echo "error: LINEAR_API_KEY not found in $repo_path env files or nightlight's own"; return 1; }
+      local state; state="$(nl_state_dir)" || return 1
+      LINEAR_API_KEY="$(env_get LINEAR_API_KEY "$repo_path" "$state")" || { echo "error: LINEAR_API_KEY not found in the env files of $repo_path or $state"; return 1; }
       export LINEAR_API_KEY
       ;;
     *) echo "error: unknown taskSource \"$TASK_SOURCE\" in $meta (expected local, github, or linear)"; return 1 ;;

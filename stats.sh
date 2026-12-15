@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# usage: pnpm stats [repo] — cost/time totals from stats/*.json
+# usage: pnpm stats [repo] — cost/time totals from stats/*.json in the state dir
 #   with repo: that repo's running totals
 #   without:   summed across every repo worked from this nightlight instance
 set -e
+NL_CALLER_PWD="${NL_CALLER_PWD:-$PWD}"
 cd "$(dirname "$0")"
 command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
-[[ -f .env ]] && { set -a; source .env; set +a; }
+source lib/setup.sh && nl_state
+[[ -f "$NL_STATE/.env" ]] && { set -a; source "$NL_STATE/.env"; set +a; }
 source lib/task-source.sh
 
 # task_counts <repo-name>: prints the repo's task counts as one JSON object, or
@@ -29,19 +31,19 @@ task_counts() {
 }
 
 if [[ -n "$1" ]]; then
-  FILE="stats/$1.json"
+  FILE="$NL_STATE/stats/$1.json"
   [[ -f "$FILE" ]] || { echo "no stats for $1"; exit 1; }
   counts="$(task_counts "$1")"
   if [[ -n "$counts" ]]; then jq --argjson t "$counts" '. + {tasks: $t}' < "$FILE"; else cat "$FILE"; fi
 else
   # Tracker counts summed over every repo that has stats and is reachable.
   all_counts="[]"
-  for f in stats/*.json; do
+  for f in "$NL_STATE"/stats/*.json; do
     [[ -e "$f" ]] || continue
     c="$(task_counts "$(basename "$f" .json)")"
     [[ -n "$c" ]] && all_counts="$(jq -c --argjson c "$c" '. + [$c]' <<< "$all_counts")"
   done
-  cat stats/*.json 2>/dev/null | jq -s --argjson tc "$all_counts" '{
+  cat "$NL_STATE"/stats/*.json 2>/dev/null | jq -s --argjson tc "$all_counts" '{
     repos: length,
     sessions: (map(.sessions) | add // 0),
     total_cost_usd: (map(.total_cost_usd) | add // 0),

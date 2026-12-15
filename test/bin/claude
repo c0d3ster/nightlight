@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# claude stub for the tests: reads the prompt on stdin and prints the stream-json
+# events overnight.sh reads: one message with a TASK_RESULT for task #1, then the
+# closing result. Every call is logged to $GH_STUB_DIR/claude-calls.
+cat > /dev/null
+echo call >> "$GH_STUB_DIR/claude-calls"
+echo '{"type":"assistant","message":{"content":[{"type":"text","text":"TASK_RESULT: #1 status=done branch=none pr=none note=\"stub\""}]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.5,"duration_ms":2000,"num_turns":3,"usage":{"input_tokens":1,"output_tokens":1}}'

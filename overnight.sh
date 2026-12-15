@@ -48,7 +48,7 @@ cd "$(dirname "$0")"
 source lib/paths.sh
 
 # Always run with the latest rules
-git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
+nl_pull
 
 source lib/setup.sh && nl_setup
 source lib/task-source.sh
@@ -260,11 +260,11 @@ acquire_lock() {
   # parents (/work/a/api vs /archive/api); key the lock off the canonical
   # path too, keeping the basename only for readability.
   local canon; canon="$(cd "$repo_path" 2>/dev/null && pwd -P)" || canon="$repo_path"
-  local lockdir="logs/$name-$(cksum <<< "$canon" | cut -d' ' -f1).overnight.lock"
+  local lockdir="$NL_STATE/logs/$name-$(cksum <<< "$canon" | cut -d' ' -f1).overnight.lock"
   local lock="$lockdir/info"
   local old_pid
   local -a leftover_pids=()
-  mkdir -p logs
+  mkdir -p "$NL_STATE/logs"
 
   if ! mkdir "$lockdir" 2>/dev/null; then
     old_pid="$(sed -n 's/^pid=//p' "$lock" 2>/dev/null | head -n1)"
@@ -772,10 +772,14 @@ Part 1, record this run. The TASK_RESULT lines are a starting point, not ground 
   if [[ "$TASK_SOURCE" == linear ]]; then
     local st_review st_started st_queued
     st_review="$(ts_linear_status_for review)"; st_started="$(ts_linear_status_for started)"; st_queued="$(ts_linear_status_for queued)"
-    if [[ -n "$st_queued$st_started$st_review" && -n "${LINEAR_LEDGER:-}" ]]; then
+    # The ledger goes in as text: it's in the state dir, which sessions can't read.
+    local ledger; ledger="$(jq -c 'select(length > 0)' "${LINEAR_LEDGER:-/dev/null}" 2>/dev/null)"
+    if [[ -n "$st_queued$st_started$st_review" && -n "$ledger" ]]; then
       p="$p
 
-Part 3, after the skill's steps: restore leftover statuses. The runner moved issues to ${st_queued:+\"$st_queued\" (queued) }${st_started:+\"$st_started\" (started) }and recorded each one's original status in $LINEAR_LEDGER, a JSON object mapping issue id to {original, set}. Read it with the Read tool; skip this part if it is missing or empty, and never edit it (the runner prunes it). For each entry whose issue has no PR, or only PRs closed unmerged: get_issue it, and if its current status is still the entry's \"set\" value, restore it with save_issue to \"original\" (a crash, --limit or a blocked task left it behind) and say so in your final message. If the status differs, someone already moved it: leave it. A restored issue keeps any $blocked or $needs_human label."
+Part 3, after the skill's steps: restore leftover statuses. The runner moved issues to ${st_queued:+\"$st_queued\" (queued) }${st_started:+\"$st_started\" (started) }and recorded each one's original status in this ledger, which maps issue id to {original, set} (the runner keeps the file, so don't look for it): $ledger
+
+For each entry whose issue has no PR, or only PRs closed unmerged: get_issue it, and if its current status is still the entry's \"set\" value, restore it with save_issue to \"original\" (a crash, --limit or a blocked task left it behind) and say so in your final message. If the status differs, someone already moved it: leave it. A restored issue keeps any $blocked or $needs_human label."
     fi
   fi
   printf '%s' "$p"
@@ -906,8 +910,8 @@ extract_task_result() {
 }
 
 # Rolls this call's cost/duration/turns/cache-token usage (from the stream's
-# closing "result" event) into stats/<repo>.json's running totals. Local-only,
-# gitignored -- never committed, never touches the target repo. Called once
+# closing "result" event) into stats/<repo>.json's running totals, in
+# the state dir (lib/paths.sh), never in the target repo. Called once
 # per dispatched subprocess (each task, plus housekeeping), so "sessions" here
 # means individual claude -p calls, not runs of overnight.sh. Sets
 # US_COST/US_DURATION_S/US_TURNS/US_CACHE_READ/US_CACHE_CREATION/US_INPUT/US_OUTPUT (plain,
@@ -916,8 +920,8 @@ extract_task_result() {
 # whole-run total.
 update_stats() {
   local name="$1" raw_log="$2"
-  mkdir -p stats
-  local stats_file="stats/$name.json"
+  mkdir -p "$NL_STATE/stats"
+  local stats_file="$NL_STATE/stats/$name.json"
   local result_line; result_line="$(jq -c 'select(.type == "result")' < "$raw_log" | tail -n1)"
   US_COST=0; US_DURATION_S=0; US_TURNS=0; US_CACHE_READ=0; US_CACHE_CREATION=0; US_INPUT=0; US_OUTPUT=0
   if [[ -z "$result_line" ]]; then
@@ -989,7 +993,7 @@ validate_stats_shape() {
 append_session_history() {
   local name="$1" session_json="$2"
   jq -c --arg repo "$name" --arg ranAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    '. + {repo: $repo, ranAt: $ranAt}' <<< "$session_json" >> "stats/$name-history.jsonl"
+    '. + {repo: $repo, ranAt: $ranAt}' <<< "$session_json" >> "$NL_STATE/stats/$name-history.jsonl"
 }
 
 # Writes this run_repo() invocation's whole-run totals (every dispatch this
@@ -1003,7 +1007,7 @@ append_session_history() {
 # append_session_history().
 record_session_totals() {
   local name="$1" calls="$2" cost="$3" duration_s="$4" turns="$5" cache_read="$6" cache_creation="$7" input="$8" output="$9" tasks_json="${10:-[]}"
-  local stats_file="stats/$name.json"
+  local stats_file="$NL_STATE/stats/$name.json"
 
   local session_obj
   session_obj="$(jq -n \
@@ -1176,7 +1180,7 @@ run_repo() {
   # One folder per repo per day; each run's files are told apart by their
   # r<R>- prefix, matching the overnight/<date>/r<R>-... branch names.
   local today; today="$(date +%F)"
-  local logdir="logs/$name/$today"
+  local logdir="$NL_STATE/logs/$name/$today"
   mkdir -p "$logdir"
   local run_num; run_num="$(next_run_number "$repo_path" "$today")"
   local run_log="$logdir/r$run_num-run.log"
@@ -1233,7 +1237,7 @@ run_repo() {
   fi
 
   if [[ "$TASK_SOURCE" == linear ]]; then
-    LINEAR_LEDGER="logs/$name/status-ledger.json"
+    LINEAR_LEDGER="$NL_STATE/logs/$name/status-ledger.json"
     ts_linear_ledger_prune "$LINEAR_LEDGER"
     queue_linear_tasks "$LINEAR_LEDGER" "$repo_path" "${task_records[@]}"
   fi

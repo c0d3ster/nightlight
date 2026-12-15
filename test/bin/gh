@@ -5,7 +5,9 @@
 # --paginate) or "!<exit> <stderr text>" (a failure; stdout gets the text after
 # a "|", if any). Every call is logged to $GH_STUB_DIR/calls. A write with no
 # route succeeds with "{}"; a read with no route fails like a 404.
+# `gh auth token` (nl_setup's login check) succeeds.
 set -u
+[[ "$*" != "auth token" ]] || { echo stub-token; exit 0; }
 [[ "${1:-}" == api ]] || { echo "gh stub: only 'gh api' is supported, got: $*" >&2; exit 64; }
 shift
 printf '%s\n' "$*" >> "$GH_STUB_DIR/calls"
