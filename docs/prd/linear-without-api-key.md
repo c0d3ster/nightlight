@@ -1,7 +1,7 @@
 # PRD: Linear without an API key
 
 Status: draft, 2026-12-01. Owner: c0d3ster.
-Inputs: [`docs/prd/task-sources.md`](task-sources.md) (Linear source as built), [`docs/research/linear-mcp.md`](../research/linear-mcp.md) (OAuth persistence and tool inventory), [`docs/prd/plugin-packaging.md`](plugin-packaging.md)
+Inputs: [`docs/prd/task-sources.md`](task-sources.md) (Linear source as built), [`docs/prd/plugin-packaging.md`](plugin-packaging.md)
 
 ## Summary
 
@@ -59,7 +59,7 @@ The key path today fetches and filters issues inside `ts_linear_fetch`, then lis
 
 1. **Fetch** writes one normalized snapshot file per run: every open issue on the team carrying an `nl:*` section label (identifier, title, description, labels, state type, priority, created time), plus the team's `stack-notes:` documents (title, content, project). Two fetchers produce the same shape:
    - **api:** today's GraphQL queries, written to the file.
-   - **mcp:** a short `claude -p` session (cheap model, `--allowedTools` limited to the read tools it needs) that calls `whoami` first, then pages `list_issues` and `list_documents`, and writes the file.
+   - **mcp:** a short `claude -p` session (cheap model, `--allowedTools` limited to the read tools it needs) that calls `whoami` first, then pages `list_issues` and `list_documents`, and writes the file. Pass the prompt on stdin: `--allowedTools` is variadic and swallows a positional prompt.
 2. **Everything else reads the snapshot:** eligibility, listing, priority grouping, stack inheritance, discovered count and stack-notes export, all in the existing bash and jq, unchanged.
 
 A JSON schema check (`jq`) runs on every snapshot before anything reads it. A failed check, a failed `whoami` or a session error fails the repo with the exact reason, the same exit code 2 path `ts_is_eligible` uses for a failed lookup. The snapshot carries the page count and a `complete: true` flag the fetcher sets only after the last page, so a dropped page fails the check instead of silently shrinking the list.
@@ -103,7 +103,7 @@ Open decision: none
 ### M2: MCP fetcher and access mode
 
 Status: todo
-Adds `linear.access`, drops the key requirement from `load_task_source`, and adds the MCP fetch session that writes the snapshot. Runs `whoami` first. The `whoami` check also runs on the key path, once per run before dispatch, since task sessions and housekeeping write over the MCP in every mode (the canary `docs/research/linear-mcp.md` recommended).
+Adds `linear.access`, drops the key requirement from `load_task_source`, and adds the MCP fetch session that writes the snapshot. Runs `whoami` first. The `whoami` check also runs on the key path, once per run before dispatch, since task sessions and housekeeping write over the MCP in every mode: an expired login then costs one cheap call instead of a night of failed tasks.
 Acceptance: with `linear.access: mcp` and no key, `overnight.sh <repo> --limit 1` against a disposable Linear team dispatches the same first task the key path picks. With a logged-out MCP, the run stops before dispatch with one message naming `/mcp` as the fix. A test stubs the fetch session's output and covers `auto` with and without a key, `mcp`, and `api` with no key (error).
 Depends on: M1
 Open decision: none

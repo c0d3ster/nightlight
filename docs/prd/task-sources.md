@@ -1,7 +1,7 @@
 # PRD: Task sources
 
 Status: done, 2026-12-01. Owner: c0d3ster.
-Inputs: replaces `docs/plans/multi-task-source.md` (deleted with this PRD); [`docs/research/linear-mcp.md`](../research/linear-mcp.md) (OAuth persistence gate and tool names). Follow-up: [`docs/prd/linear-without-api-key.md`](linear-without-api-key.md).
+Inputs: replaces `docs/plans/multi-task-source.md` (deleted with this PRD). Follow-up: [`docs/prd/linear-without-api-key.md`](linear-without-api-key.md).
 
 ## Summary
 
@@ -61,7 +61,7 @@ All GitHub calls are REST through `gh api` (cloud sessions can't use the GraphQL
 
 ### Linear
 
-Reads run in bash over GraphQL with `LINEAR_API_KEY` (resolved from the target repo's env files, then nightlight's); every write runs in a `claude -p` session through the Linear MCP, after the OAuth persistence gate passed (`docs/research/linear-mcp.md`). Issue status follows the work through `linear.statuses` and a ledger that restores issues the runner moved. A non-solo stack is a milestone inside a Project named after the PRD; only `/plan-tasks` creates them. One team per repo. Making the key optional is [`linear-without-api-key.md`](linear-without-api-key.md).
+Reads run in bash over GraphQL with `LINEAR_API_KEY` (resolved from the target repo's env files, then nightlight's); every write runs in a `claude -p` session through the Linear MCP, after the OAuth persistence gate passed (7 headless launches reused the login). Issue status follows the work through `linear.statuses` and a ledger that restores issues the runner moved. A non-solo stack is a milestone inside a Project named after the PRD; only `/plan-tasks` creates them. One team per repo. Making the key optional is [`linear-without-api-key.md`](linear-without-api-key.md).
 
 ## Milestones
 
@@ -142,7 +142,7 @@ Open decision: none
 ### M10: Linear OAuth persistence gate
 
 Status: done
-Recorded in `docs/research/linear-mcp.md`.
+Passed 2026-11-03: 7 headless launches reused the login. Multi-day token refresh and parallel launches weren't tested.
 Acceptance: independent headless sessions reuse the MCP login.
 Depends on: M3
 Open decision: none
