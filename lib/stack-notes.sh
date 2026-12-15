@@ -13,7 +13,8 @@
 # housekeeping can still make.
 #
 # The one stack-notes sweep, shared by housekeeping (all three task sources) and
-# /migrate-tasks. For every docs/stack-notes/<stack>.md in the target repo:
+# /nightlight:migrate-tasks. For every docs/stack-notes/<stack>.md in the target
+# repo:
 #   1. check each "Branch: " line's PR (REST, lib/github.sh); delete any branch
 #      whose PR MERGED, locally and on origin (even when the file is kept). The
 #      origin delete is best-effort: cloud sessions refuse it, which prints

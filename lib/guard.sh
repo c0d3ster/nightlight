@@ -2,8 +2,9 @@
 # PreToolUse hook each skill registers in its frontmatter: a call that matches a
 # deny rule in nightlight's .claude/settings.json prompts you first instead of
 # going through on an allow rule or auto mode. It asks rather than denies
-# because you're there and may want the call (a merge after /discover-tasks),
-# and the hook stays on for the rest of the session once the skill has run.
+# because you're there and may want the call (a merge after
+# /nightlight:discover-tasks), and the hook stays on for the rest of the session
+# once the skill has run.
 # Overnight runs don't use it: --settings applies the deny rules outright.
 #
 # The rules are the project file's plus nl_settings' force-push denies, so a

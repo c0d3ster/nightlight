@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: pnpm nightlight [repo...] [stack] [discover|plan|execute|overnight] [--deep]
-#   Opens an interactive session running /nightlight: migrates repos that have
-#   never used nightlight, asks whether to discover, plan, or execute (and
+#   Opens an interactive session running /nightlight:nightlight: migrates repos
+#   that have never used nightlight, asks whether to discover, plan, or execute (and
 #   chains from there), ranks open tasks by priority across repos for your
 #   approval, then starts overnight.sh with that order (--only).
 #   repos:   only these (names under PROJECT_REPOS_DIR, or paths); none means

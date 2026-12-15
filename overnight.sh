@@ -20,8 +20,8 @@
 #                          each repo (first N tasks in each, in file order).
 #   --stack <name>        only work tasks annotated [stack: <name>], skip every
 #                          other stack this run.
-#   --only <id,id,...>    only work these tasks, in this order (the /nightlight
-#                          skill's approved order). A stacked task listed
+#   --only <id,id,...>    only work these tasks, in this order (the order
+#                          /nightlight:nightlight got approved). A stacked task listed
 #                          before an open earlier task of its stack (one with
 #                          no PR yet) stops the run before anything dispatches.
 #   --dry-run             print the tasks a run would dispatch, in order, as

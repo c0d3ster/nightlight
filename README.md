@@ -21,7 +21,7 @@ One command takes a repo from never having used nightlight to an overnight run:
 ./nightlight.sh some-repo   # or: pnpm nightlight some-repo
 ```
 
-It opens a session running [`/nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under `PROJECT_REPOS_DIR`.
+It opens a session running [`/nightlight:nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under `PROJECT_REPOS_DIR`.
 
 **First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run asks for the folder holding your repos and creates `.env` for you, and names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
 
@@ -54,7 +54,7 @@ Every script has a `pnpm` alias that takes the same args.
 | `./prd.sh <repo> [topic]`                  | `pnpm prd`            | draft a PRD in `docs/prd/` with you, then open and merge a PR                                              |
 | `./plan.sh [repo]`                         | `pnpm plan`           | break tasks down, number them, assign stacks                                                               |
 | `./overnight.sh [repo] [flags]`            | `pnpm overnight`      | the unattended run                                                                                         |
-| `./nightlight.sh [repo...] [step]`         | `pnpm nightlight`     | the whole flow in one session: `/nightlight` (below)                                                       |
+| `./nightlight.sh [repo...] [step]`         | `pnpm nightlight`     | the whole flow in one session: `/nightlight:nightlight` (below)                                                       |
 | `./migrate.sh <repo> --to github\|linear`  | `pnpm migrate`        | move `TASKS.md` into issues, or adopt existing issues                                                      |
 | `./tidy.sh <repo> [--labels\|--no-labels] [--unlabeled-only]` | `pnpm tidy` | review every open GitHub issue: close shipped or stale ones, note partial work, narrow or fold; `--labels` labels and relabels |
 | `./stats.sh [repo]`                        | `pnpm stats`          | cost, time and task totals                                                                                 |
@@ -74,7 +74,7 @@ Every script has a `pnpm` alias that takes the same args.
 
 ## Running overnight
 
-`overnight.sh` is a script: it runs for hours and launches its own sessions, so start it from a terminal (`./overnight.sh some-repo`, or `<nightlight>/overnight.sh .` from inside the repo). Run it in `tmux` or a window you leave open, with sleep disabled (`/overnight` and `/nightlight` open one for you with `lib/new-window.sh`: mintty on Windows, Terminal.app on macOS, your desktop's terminal on Linux). Run one repo at a time per machine, since they share a usage pool: `./overnight.sh repo-a && ./overnight.sh repo-b`. With no repo, it runs every eligible repo in turn.
+`overnight.sh` is a script: it runs for hours and launches its own sessions, so start it from a terminal (`./overnight.sh some-repo`, or `<nightlight>/overnight.sh .` from inside the repo). Run it in `tmux` or a window you leave open, with sleep disabled (`/nightlight:overnight` and `/nightlight:nightlight` open one for you with `lib/new-window.sh`: mintty on Windows, Terminal.app on macOS, your desktop's terminal on Linux). Run one repo at a time per machine, since they share a usage pool: `./overnight.sh repo-a && ./overnight.sh repo-b`. With no repo, it runs every eligible repo in turn.
 
 ```bash
 ./overnight.sh some-repo --stop-after 27     # through task #27
@@ -104,46 +104,48 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 
 | Skill                                | Script          | What it does                                                                                                                                     |
 | ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/nightlight [repo...] [step]`       | `nightlight.sh` | runs the whole flow, below                                                                                                                       |
-| `/write-prd [repo] <topic>`          | `prd.sh`        | drafts a PRD in `docs/prd/` with you, then opens and merges a PR for it                                                                          |
-| `/discover-tasks [--deep]`           | `discover.sh`   | proposes task candidates                                                                                                                         |
-| `/plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
-| `/migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
-| `/tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/migrate-tasks` runs it) |
-| `/overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight`) |
-| `/review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
-| `/housekeeping [repo]` | | closes or archives every task whose PR merged, moves Linear issues with an open PR to In Review, and cleans up finished stacks |
+| `/nightlight:nightlight [repo...] [step]`       | `nightlight.sh` | runs the whole flow, below                                                                                                                       |
+| `/nightlight:write-prd [repo] <topic>`          | `prd.sh`        | drafts a PRD in `docs/prd/` with you, then opens and merges a PR for it                                                                          |
+| `/nightlight:discover-tasks [--deep]`           | `discover.sh`   | proposes task candidates                                                                                                                         |
+| `/nightlight:plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
+| `/nightlight:migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
+| `/nightlight:tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/nightlight:migrate-tasks` runs it) |
+| `/nightlight:overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight:nightlight`) |
+| `/nightlight:review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
+| `/nightlight:housekeeping [repo]` | | closes or archives every task whose PR merged, moves Linear issues with an open PR to In Review, and cleans up finished stacks |
 
-Every skill investigates first and asks before writing, except `/review-prs` and `/housekeeping` (below).
+The bare names still work too (`/plan-tasks` for `/nightlight:plan-tasks`), unless another skill or command already uses that name.
 
-**`/nightlight`** is the one to start with. It migrates repos that have never used nightlight (no `docs/nightlight-meta.json`), shows each repo's ready and unplanned counts, then asks where to start:
+Every skill investigates first and asks before writing, except `/nightlight:review-prs` and `/nightlight:housekeeping` (below).
 
-- **discover:** runs `/discover-tasks`, then `/plan-tasks`, then asks the same question.
-- **plan:** runs `/plan-tasks`, then asks whether to execute the work it just planned, the highest-priority work overall, or stop.
+**`/nightlight:nightlight`** is the one to start with. It migrates repos that have never used nightlight (no `docs/nightlight-meta.json`), shows each repo's ready and unplanned counts, then asks where to start:
+
+- **discover:** runs `/nightlight:discover-tasks`, then `/nightlight:plan-tasks`, then asks the same question.
+- **plan:** runs `/nightlight:plan-tasks`, then asks whether to execute the work it just planned, the highest-priority work overall, or stop.
 - **execute:** goes straight to ranking.
 
-To execute, it runs `/overnight`, which reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it opens a terminal window running `overnight.sh <repo> --only <ids>` per repo, one repo after another, and prints the same command in case you'd rather run it yourself. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
+To execute, it runs `/nightlight:overnight`, which reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it opens a terminal window running `overnight.sh <repo> --only <ids>` per repo, one repo after another, and prints the same command in case you'd rather run it yourself. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight:nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
 
 - **Local mode:** the only writes are the task list and `docs/nightlight-meta.json`, through a small PR the skill merges once you've approved its content.
 - **GitHub and Linear mode:** the writes are issues and labels.
-- **`/write-prd`:** writes only the PRD, through a PR it merges once you've approved the draft.
-- **`/review-prs`:** restacks stale PRs (with `--force-with-lease`), pushes fixes to the PR branches, and replies to the review threads it handled without asking, then asks once before merging (pass `merge` to approve up front, `review-only` to write nothing). In GitHub and Linear mode it finishes with the `/housekeeping` steps.
-- **`/housekeeping`:** catches the task list up with merged PRs without asking, since a merged PR is the approval. The overnight runner's last session and `/review-prs` follow the same steps, so run it yourself only after merging by hand. In local mode it opens a housekeeping PR, so `/review-prs` leaves that to you.
+- **`/nightlight:write-prd`:** writes only the PRD, through a PR it merges once you've approved the draft.
+- **`/nightlight:review-prs`:** restacks stale PRs (with `--force-with-lease`), pushes fixes to the PR branches, and replies to the review threads it handled without asking, then asks once before merging (pass `merge` to approve up front, `review-only` to write nothing). In GitHub and Linear mode it finishes with the `/nightlight:housekeeping` steps.
+- **`/nightlight:housekeeping`:** catches the task list up with merged PRs without asking, since a merged PR is the approval. The overnight runner's last session and `/nightlight:review-prs` follow the same steps, so run it yourself only after merging by hand. In local mode it opens a housekeeping PR, so `/nightlight:review-prs` leaves that to you.
 
-**Reviewing PRs:** `/review-prs` covers every open PR by default, or `overnight [<date>]` for one run's. The skill is the orchestrator and owns the stack. It first restacks stale PRs (ones whose parent was rebase-merged but which were never rebased), so every PR's diff against its base is only its own work. Then it answers CodeRabbit and human review feedback, so the review doesn't repeat it. Next it runs the built-in `/code-review` on each PR, drops duplicates and checks the task's acceptance criteria itself. A `pr-fixer` fixes what's real, one PR at a time. Merging goes bottom-up through `lib/pr-review.sh merge`, which retargets and restacks the PRs above each one. Feedback from authors without write access, other than known review bots (`NIGHTLIGHT_REVIEW_BOTS`), is ignored.
+**Reviewing PRs:** `/nightlight:review-prs` covers every open PR by default, or `overnight [<date>]` for one run's. The skill is the orchestrator and owns the stack. It first restacks stale PRs (ones whose parent was rebase-merged but which were never rebased), so every PR's diff against its base is only its own work. Then it answers CodeRabbit and human review feedback, so the review doesn't repeat it. Next it runs the built-in `/code-review` on each PR, drops duplicates and checks the task's acceptance criteria itself. A `nightlight:pr-fixer` fixes what's real, one PR at a time. Merging goes bottom-up through `lib/pr-review.sh merge`, which retargets and restacks the PRs above each one. Feedback from authors without write access, other than known review bots (`NIGHTLIGHT_REVIEW_BOTS`), is ignored.
 
-**Where tasks come from:** write a PRD with `/write-prd`, merge it, then run `/discover-tasks`.
+**Where tasks come from:** write a PRD with `/nightlight:write-prd`, merge it, then run `/nightlight:discover-tasks`.
 
-- **Default:** discover reads the known work: the repo's Claude memory and every PRD in `docs/prd/` not marked `done`. Each PRD unit becomes a candidate with its stack, dependencies and open decision. `/plan-tasks` keeps a `PRD: docs/prd/<file> <unit>` reference on every task, which is how a later discover knows the unit is tracked.
+- **Default:** discover reads the known work: the repo's Claude memory and every PRD in `docs/prd/` not marked `done`. Each PRD unit becomes a candidate with its stack, dependencies and open decision. `/nightlight:plan-tasks` keeps a `PRD: docs/prd/<file> <unit>` reference on every task, which is how a later discover knows the unit is tracked.
 - **`--deep`:** also checks README claims against the code, TODOs and skipped tests, other plan and spec docs with how much is implemented, and whether PRD units are already built. Research docs are always opt-in; you pick them from a list.
 - **Two repos:** one PRD per repo, each listing only its own units and linking the other. A unit that waits on the other repo stays in Discovered until that work lands.
 
-The skills use three subagents, `task-scout`, `task-investigator` and `pr-fixer`, which live in `.claude/agents/`.
+The skills use three subagents, `nightlight:task-scout`, `nightlight:task-investigator` and `nightlight:pr-fixer`, which live in `.claude/agents/`.
 
 **Target repo**, in this order:
 
 1. the `--add-dir` repo, which is what the scripts pass
-2. a repo named in the args (`/plan-tasks my-repo`, as a sibling checkout's name or a path)
+2. a repo named in the args (`/nightlight:plan-tasks my-repo`, as a sibling checkout's name or a path)
 3. the repo you're in, if it isn't nightlight
 4. otherwise the skill lists the checkouts beside nightlight and asks
 
@@ -157,11 +159,11 @@ In a Claude Code cloud session there's no `--add-dir`, so name the target or pic
 
 This is a stopgap until nightlight ships as a plugin.
 
-**Permissions outside nightlight:** skills can't ship permission rules, so each skill registers `lib/guard.sh` as a pre-tool-use hook. It only starts for `git`, `gh` and `rm` commands, `.env` reads and the few MCP tools on the deny list, so nothing else waits for it. Once a skill has run, any call in that session that matches the deny rules in `.claude/settings.json` prompts you first, even if an allow rule or auto mode would have let it through. It asks rather than refuses, so you can still merge or push in the same session after `/discover-tasks`. Overnight runs don't rely on it: they apply the deny rules outright.
+**Permissions outside nightlight:** skills can't ship permission rules, so each skill registers `lib/guard.sh` as a pre-tool-use hook. It only starts for `git`, `gh` and `rm` commands, `.env` reads and the few MCP tools on the deny list, so nothing else waits for it. Once a skill has run, any call in that session that matches the deny rules in `.claude/settings.json` prompts you first, even if an allow rule or auto mode would have let it through. It asks rather than refuses, so you can still merge or push in the same session after `/nightlight:discover-tasks`. Overnight runs don't rely on it: they apply the deny rules outright.
 
 - **Needs the plugin:** the hook only finds the guard when nightlight is loaded as a plugin (`claude --plugin-dir <nightlight>`). Skills linked by `install.sh` run without it, so nothing prompts beyond your own permission rules.
 - **Allowlist:** it doesn't carry over, because a hook can't pre-approve a call. Calls it would have allowed go to auto mode's classifier, or prompt you in other modes.
-- **Subagents:** not covered. A skill's hook doesn't reach the agents it dispatches. `pr-fixer` commits and pushes to PR branches, under your session's permission mode; the other agents only read.
+- **Subagents:** not covered. A skill's hook doesn't reach the agents it dispatches. `nightlight:pr-fixer` commits and pushes to PR branches, under your session's permission mode; the other agents only read.
 - **Managed machines:** a managed `strictPluginOnlyCustomization` setting turns skill hooks off.
 
 ## Task sources
@@ -189,7 +191,7 @@ This is a stopgap until nightlight ships as a plugin.
 
 ## Discovered
 
-<!-- raw candidates; /plan-tasks triages them -->
+<!-- raw candidates; /nightlight:plan-tasks triages them -->
 ```
 
 - **Sections:**
@@ -197,7 +199,7 @@ This is a stopgap until nightlight ships as a plugin.
   - **Verify** tasks are confirmed, or implemented if missing.
   - **Research** tasks produce a markdown doc, never code.
   - **Decisions** are never attempted.
-- `#<n>` is a permanent number assigned by `/plan-tasks` from `nextTaskNumber` in `docs/nightlight-meta.json`. It's never reused.
+- `#<n>` is a permanent number assigned by `/nightlight:plan-tasks` from `nextTaskNumber` in `docs/nightlight-meta.json`. It's never reused.
 - `[stack: <name>]`**:** tasks with the same stack run in sequence, each branching from the previous one. A task with no tag inherits the previous task's stack. `solo` tasks branch from `main` independently.
 - **Glyphs:** `[!]` means blocked and `[/]` means it needs a human. Only housekeeping sets them.
 
@@ -294,11 +296,11 @@ Merge stacks bottom-up. Merge solo and housekeeping PRs in any order.
 
 The denylist matches command text, so it's a guardrail, not a sandbox. It misses combined short flags like `git commit -anm`; in auto mode those fall to the classifier rather than a hard refusal. It also refuses a commit message that contains `-c` or `-n`. Turn on branch protection for `main` on every target repo: that's what actually enforces it.
 
-**One exception:** `/discover-tasks`, `/plan-tasks` and `/write-prd`, and `/migrate-tasks` after a separate yes, merge their own task-list or PRD PR once you've approved its content. They do it through `lib/merge-pr.sh`: a rebase merge over REST, then a best-effort branch delete.
+**One exception:** `/nightlight:discover-tasks`, `/nightlight:plan-tasks` and `/nightlight:write-prd`, and `/nightlight:migrate-tasks` after a separate yes, merge their own task-list or PRD PR once you've approved its content. They do it through `lib/merge-pr.sh`: a rebase merge over REST, then a best-effort branch delete.
 
 - The script only merges `chore/tasks-discover-*`, `chore/tasks-plan-*`, `chore/tasks-migrate-*` and `docs/prd-*` branches, and the allowlist only permits it for those.
 - Raw `gh api` merges and `git merge` stay denied.
-- `/review-prs` merges through `lib/pr-review.sh merge`, after you approve the merge plan. No allow rule covers it, so it prompts unless your mode allows it.
+- `/nightlight:review-prs` merges through `lib/pr-review.sh merge`, after you approve the merge plan. No allow rule covers it, so it prompts unless your mode allows it.
 - Overnight task and housekeeping PRs always wait for you.
 
 ## Prior art
