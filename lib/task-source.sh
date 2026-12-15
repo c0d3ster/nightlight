@@ -23,7 +23,7 @@ source "$NL_LIB/github.sh"
 # <stack> closes it. Both skip `solo`, are idempotent, and warn instead of
 # failing, since the nl:stack label stays authoritative. GitHub maps a stack to
 # a milestone; local and linear are no-op stubs (Linear milestones are
-# managed through the MCP tools in the prompts, see CLAUDE.md).
+# managed through the MCP tools in the prompts, see rules/overnight.md).
 #
 # Remote modules (github, linear) also define the PR-less housekeeping hooks:
 # ts_stack_notes_export <repo> <dir> [stack] writes <dir>/<stack>.md (entries)

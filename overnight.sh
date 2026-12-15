@@ -6,8 +6,8 @@
 #
 # Dispatches one fresh `claude -p` subprocess per open TASKS.md task (plus one
 # more for end-of-run housekeeping), instead of one continuous session across
-# the whole run -- see CLAUDE.md's "Overnight Agent Workflow > Execution
-# model" for why (context, and cache-read cost, no longer compound across
+# the whole run -- see "Execution model" in
+# rules/overnight.md for why (context, and cache-read cost, no longer compound across
 # every task in a run). Stacked tasks get their predecessor's context from
 # the latest entry of docs/stack-notes/<stack>.md in the target repo (earlier
 # entries are listed by heading only), not a raw diff/commit dump.
@@ -59,6 +59,7 @@ source lib/git.sh
 # The C:/ form on Windows: prompts name nightlight's scripts by this path, and
 # Claude Code's path checks reject /c/ paths.
 NL="$(nl_abspath .)"
+NL_RULES="$(nl_rules_file)"
 
 REPO=""
 STOP_AFTER=""
@@ -628,13 +629,13 @@ build_task_prompt() {
   [[ "$TASK_SOURCE" != local ]] && remote_notes=1
   local entry_format="a heading with this task's number and title, a \"Branch: <your-branch-name>\" line, key decisions, interfaces/exports created, and any deviation from acceptance criteria"
 
-  local p="A target repo has been added to this session via --add-dir. This is exactly ONE task from that repo's TASKS.md, dispatched by nightlight's overnight runner as its own fresh session -- you have no memory of any other task, past or future, in this run. Implement it per the \"Overnight Agent Workflow\" rules in the CLAUDE.md of THIS repo (nightlight, the one this session was launched from) -- branching, quality gates, PR, and NEEDS HUMAN/blocked handling all still apply exactly as documented there. Work this ONE task only, then stop: do not open, read for other purposes, or act on any other TASKS.md item, and do not perform end-of-session housekeeping -- a separate session handles that once, after every task dispatched this run is done.
+  local p="A target repo has been added to this session via --add-dir. This is exactly ONE task from that repo's TASKS.md, dispatched by nightlight's overnight runner as its own fresh session -- you have no memory of any other task, past or future, in this run. Implement it per the \"Overnight Agent Workflow\" rules in your system prompt -- branching, quality gates, PR, and NEEDS HUMAN/blocked handling all still apply exactly as documented there. Work this ONE task only, then stop: do not open, read for other purposes, or act on any other TASKS.md item, and do not perform end-of-session housekeeping -- a separate session handles that once, after every task dispatched this run is done.
 
 Here is the task, verbatim from TASKS.md:
 
 $task_text
 
-This is run $run of today, dispatch position $position in it, so name your branch overnight/<YYYY-MM-DD>/r$run-$position-$(task_branch_token)$num-<task-slug> (position zero-padded to 2 digits, e.g. 01), per CLAUDE.md.
+This is run $run of today, dispatch position $position in it, so name your branch overnight/<YYYY-MM-DD>/r$run-$position-$(task_branch_token)$num-<task-slug> (position zero-padded to 2 digits, e.g. 01), per the workflow rules.
 
 $(test_cmd_prompt)
 
@@ -709,7 +710,7 @@ IMPORTANT - special instructions for this run: $EXTRA_INSTRUCTIONS"
 
 When you are done -- whether the task completed, needs a human step, or is blocked -- end your FINAL message with exactly one line, on its own, after everything else, nothing after it:
 TASK_RESULT: $(ts_task_result_label "$num") status=<done|blocked|needs-human> branch=<branch-name-or-none> pr=<number-or-none> note=\"<one-line summary>\"
-Use status=done when the PR is open and every acceptance criterion is met; status=needs-human when the PR is open but a manual step remains (put the exact steps in the PR description and TASKS.md per CLAUDE.md, keep note to a short pointer); status=blocked when you stopped before opening a PR (note explains why, per CLAUDE.md's blocked rules). This line is machine-parsed by this run's housekeeping session afterward -- match the format exactly, no markdown, no extra lines around it."
+Use status=done when the PR is open and every acceptance criterion is met; status=needs-human when the PR is open but a manual step remains (put the exact steps in the PR description and TASKS.md per the workflow rules, keep note to a short pointer); status=blocked when you stopped before opening a PR (note explains why, per the workflow rules on blocks). This line is machine-parsed by this run's housekeeping session afterward -- match the format exactly, no markdown, no extra lines around it."
 
   printf '%s' "$p"
 }
@@ -851,6 +852,7 @@ Shell: the target repo is $repo_path. Write every path in commands exactly in th
     printf '%s' "$prompt" \
       | claude \
       --add-dir "$repo_path" "$NL_SCRATCH" \
+      --append-system-prompt-file "$NL_RULES" \
       --model "$NL_MODEL" \
       --permission-mode auto \
       --settings "$(nl_settings "$repo_path")" \
