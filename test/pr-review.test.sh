@@ -196,5 +196,41 @@ test_merge_stops_on_conflict() {
   return 0
 }
 
+# merged_fixture <source>: a repo in that mode whose PRs cover each branch shape.
+merged_fixture() {
+  C="$(make_repo acme/app)"; mkdir -p "$C/docs"
+  jq -n --arg s "$1" '{taskSource: $s}' > "$C/docs/nightlight-meta.json"
+  jq -n 'def p($n; $s; $m; $h): {number: $n, state: $s, merged_at: $m, html_url: "u\($n)", head: {ref: $h}};
+    [p(1; "closed"; "2026-11-07T01:00:00Z"; "overnight/2026-11-06/r2-01-tENG-1-old-token"),
+     p(2; "closed"; "2026-11-07T02:00:00Z"; "overnight/2026-11-06/r2-02-ieng-2-lowercase"),
+     p(3; "closed"; null; "overnight/2026-11-06/r2-03-iENG-3-closed-unmerged"),
+     p(4; "closed"; "2026-11-07T03:00:00Z"; "overnight/2026-11-06/r2-04-iENG-4-first"),
+     p(5; "open"; null; "overnight/2026-11-08/r1-01-iENG-4-second"),
+     p(6; "closed"; "2026-11-09T03:00:00Z"; "overnight/2026-11-08/r1-02-iENG-2-later"),
+     p(7; "closed"; "2026-11-07T04:00:00Z"; "overnight/2026-11-06/r2-housekeeping"),
+     p(8; "closed"; "2026-11-07T05:00:00Z"; "feature/iENG-9-not-overnight"),
+     p(9; "closed"; "2026-11-07T06:00:00Z"; "overnight/2026-11-06/r2-05-t45-legacy-number"),
+     p(10; "closed"; "2026-11-07T07:00:00Z"; "overnight/2026-11-06/r2-06-i46-issue")]' > "$TMP/all.json"
+  route 'GET repos/acme/app/pulls?state=all&per_page=100' "$TMP/all.json"
+}
+test_merged_tasks_linear() {
+  merged_fixture linear
+  eq "$(bash "$S" merged-tasks "$C" | jq -c 'map([.id, .pr])')" '[["ENG-1",1],["ENG-2",6]]' "newest merged PR; none open, unmerged or non-task"
+  eq "$(bash "$S" merged-tasks "$C" eng-1 ENG-3 ENG-4 | jq -c 'map([.id, .url])')" '[["ENG-1","u1"]]' "only the ids asked for"
+}
+test_merged_tasks_github_ignores_legacy_numbers() {
+  merged_fixture github
+  eq "$(bash "$S" merged-tasks "$C" | jq -c 'map([.id, .pr])')" '[["46",10]]'
+}
+test_merged_tasks_local_asks_nothing() {
+  merged_fixture local
+  eq "$(bash "$S" merged-tasks "$C")" '[]'; eq "$(ncalls)" 0 "no GitHub call"
+}
+test_merged_tasks_fails_when_gh_does() {
+  merged_fixture linear; : > "$GH_STUB_DIR/routes"
+  bash "$S" merged-tasks "$C" >/dev/null 2>&1 && fail "a failed lookup must not read as nothing merged"
+  return 0
+}
+
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
 done_testing

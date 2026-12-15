@@ -14,6 +14,9 @@
 #                                              every PR stacked on it onto its parent
 #   merge <repo> <pr>                          rebase-merges the PR, then retargets
 #                                              and restacks every PR stacked on it
+#   merged-tasks <repo> [<id>...]              tracker issues whose overnight task
+#                                              PR merged (JSON), all or just these
+#                                              ids; [] in local mode
 #
 # /review-prs runs its GitHub and git plumbing through here. "Own commit range":
 # a stacked PR's diff against its base is only its own work, but once a parent
@@ -316,6 +319,31 @@ cmd_merge() {
   restore "$repo" "$orig" "$base" "$head"
 }
 
+# The newest merged task PR per issue id, read from overnight/* branch names. An
+# issue with another task PR still open is left out: its work isn't finished.
+# GitHub counts only -i<n>- branches, since an old -t<n>- number can belong to
+# an unrelated issue; Linear ids can't collide, so both tokens count.
+cmd_merged_tasks() {
+  local repo="$1" slug source=local prs meta="$1/docs/nightlight-meta.json"; shift
+  if [[ -f "$meta" ]]; then
+    source="$(jq -r '.taskSource // "local"' < "$meta" | tr -d '\r')"
+    [[ -n "$source" ]] || die "can't read $meta"
+  fi
+  [[ "$source" != local ]] || { echo '[]'; return 0; }
+  slug="$(gh_slug "$repo")" || exit 1
+  prs="$(gh_paged "repos/$slug/pulls?state=all&per_page=100" \
+    '{number, state, merged_at, url: .html_url, head: .head.ref}')" || exit 1
+  jq --arg source "$source" --arg ids "$*" '
+    ($ids | ascii_upcase | split(" ") | map(select(. != ""))) as $want
+    | (if $source == "github" then "i(?<id>[0-9]+)" else "[it](?<id>[a-z][a-z0-9]*-[0-9]+)" end) as $id
+    | [.[] | . + (.head | capture("^overnight/[0-9]{4}-[0-9]{2}-[0-9]{2}/r[0-9]+-[0-9]+-" + $id + "-"; "i"))
+        | .id |= ascii_upcase]
+    | map(select(.id as $i | ($want | length == 0) or ($want | index($i))))
+    | group_by(.id)
+    | map(select(all(.[]; .state != "open")) | map(select(.merged_at)) | max_by(.merged_at) | select(.)
+        | {id, pr: .number, url, merged_at})' <<< "$prs"
+}
+
 cmd="${1:-}"; shift || true
 case "$cmd" in
   list) (($# >= 1)) || die "usage: pr-review.sh list <repo> [--head-prefix <p>] [<pr>...]" 2; cmd_list "$@" ;;
@@ -325,5 +353,6 @@ case "$cmd" in
   note) (($# >= 4)) || die "usage: pr-review.sh note <repo> <pr> <body-file> <id>..." 2; cmd_note "$@" ;;
   restack) (($# == 2)) || die "usage: pr-review.sh restack <repo> <pr>" 2; cmd_restack "$@" ;;
   merge) (($# == 2)) || die "usage: pr-review.sh merge <repo> <pr>" 2; cmd_merge "$@" ;;
-  *) die "usage: pr-review.sh list|feedback|checks|reply|note|restack|merge <repo-path> ..." 2 ;;
+  merged-tasks) (($# >= 1)) || die "usage: pr-review.sh merged-tasks <repo> [<id>...]" 2; cmd_merged_tasks "$@" ;;
+  *) die "usage: pr-review.sh list|feedback|checks|reply|note|restack|merge|merged-tasks <repo-path> ..." 2 ;;
 esac
