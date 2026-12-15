@@ -3,3 +3,4 @@ stats/
 .env
 node_modules/
 .claude/worktrees/
+.playwright-mcp/
