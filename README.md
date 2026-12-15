@@ -117,7 +117,11 @@ nightlight overnight some-repo    # the unattended run
 
 ## Running overnight
 
-`nightlight overnight` runs for hours and launches its own sessions, so start it from a terminal (`nightlight overnight some-repo`, or `nightlight overnight .` from inside the repo). In a clone, use `./overnight.sh` in its place. Run it in `tmux` or a window you leave open, with sleep disabled (`/nightlight:overnight` and `/nightlight:nightlight` open one for you with `lib/new-window.sh`: mintty on Windows, Terminal.app on macOS, your desktop's terminal on Linux). Run one repo at a time per machine, since they share a usage pool: `nightlight overnight repo-a && nightlight overnight repo-b`. With no repo, it runs every eligible repo in turn.
+`nightlight overnight` runs for hours and launches its own sessions, so start it from a terminal (`nightlight overnight some-repo`, or `nightlight overnight .` from inside the repo). In a clone, use `./overnight.sh` in its place. Run it in `tmux` or a window you leave open, with sleep disabled.
+
+From a Claude session, `/nightlight:overnight` and `/nightlight:nightlight` start the run for you with `lib/detach.sh`. On Linux and macOS it's detached, so you can close the session; they report the log path, the command that stops the run, and a refusal if the repo already has one. On Windows they open a terminal window with the live output, or print the command to run if no window can open.
+
+Run one repo at a time per machine, since they share a usage pool: `nightlight overnight repo-a && nightlight overnight repo-b`. With no repo, it runs every eligible repo in turn.
 
 ```bash
 nightlight overnight some-repo --stop-after 27     # through task #27
@@ -135,7 +139,7 @@ nightlight overnight some-repo --force             # kill leftover sessions, tak
 - `--dry-run` applies every filter and existing-PR skip, then prints `<repo> <id> <stack> <title>` per task. No lock, checkout or dispatch.
 - **One repo only:** `--stop-after`, `--stack`, `--only`, `--extra-instructions` and `--override-prompt` need a single repo. `--limit`, `--dry-run` and `--force` apply per repo.
 - `--override-prompt "<text>"` runs one bare session with no task loop or housekeeping.
-- **Stopping:** Ctrl+C stops the run and kills its sessions. Closing the window on Windows doesn't, and the next run refuses to start until you pass `--force`.
+- **Stopping:** Ctrl+C stops the run and kills its sessions. Closing the window on Windows doesn't, and the next run refuses to start until you pass `--force`. For a detached run, use the `kill -TERM -- -<pid>` command it printed, which also releases the lock.
 - **Usage limits:** if the five-hour usage window runs out, the run sleeps until it resets and retries, up to 3 times per task. A weekly limit counts as a failure.
 - **Failures:** two failed dispatches in a row stop that repo's tasks. Housekeeping still runs for what finished, and a failed housekeeping session is retried once.
 - **Missed housekeeping:** if a run is interrupted before housekeeping, the next run catches up. In every task source, tasks whose PR already merged are skipped and housekeeping archives or closes them.
@@ -153,7 +157,7 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | `/nightlight:plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/nightlight:migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
 | `/nightlight:tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/nightlight:migrate-tasks` runs it) |
-| `/nightlight:overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight:nightlight`) |
+| `/nightlight:overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and starts the run detached, or in its own window on Windows (the last step of `/nightlight:nightlight`) |
 | `/nightlight:setup`                             |                 | adds the `nightlight` command to your terminal, once per machine                                                                                 |
 | `/nightlight:review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
 | `/nightlight:housekeeping [repo]` | | closes or archives every task whose PR merged, moves Linear issues with an open PR to In Review, and cleans up finished stacks |
@@ -168,7 +172,7 @@ Every skill investigates first and asks before writing, except `/nightlight:revi
 - **plan:** runs `/nightlight:plan-tasks`, then asks whether to execute the work it just planned, the highest-priority work overall, or stop.
 - **execute:** goes straight to ranking.
 
-To execute, it runs `/nightlight:overnight`, which reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it opens a terminal window running `overnight.sh <repo> --only <ids>` per repo, one repo after another, and prints the same command in case you'd rather run it yourself. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight:nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
+To execute, it runs `/nightlight:overnight`, which reads each repo's dispatch queue with `overnight.sh --dry-run` and orders tasks across repos by priority labels, what unblocks other work, active PRDs, and size, keeping each stack in order. You approve or edit the order, it checks the order with `--dry-run`, then it starts `nightlight overnight <repo> --only <ids>` per repo, one repo after another ([detached, or in a window on Windows](#running-overnight)), and prints the same command in case you'd rather run it yourself. Name repos to narrow the run, or a step (`discover`, `plan`, `execute`, or `overnight`) to start there: `/nightlight:nightlight web plan`. It writes no code itself, and every approval in the skills it chains still applies.
 
 - **Local mode:** the only writes are the task list and `docs/nightlight-meta.json`, through a small PR the skill merges once you've approved its content.
 - **GitHub and Linear mode:** the writes are issues and labels.

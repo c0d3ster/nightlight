@@ -2,10 +2,10 @@
 # usage: bash lib/new-window.sh "<command line>"
 #
 # Runs a command line in a new terminal window, from nightlight's root, and
-# returns at once. /nightlight:overnight launches the run this way so it shows
-# its live output in a window you can watch, instead of hiding inside the agent's
-# session and dying with it. Pass a whole `;` chain to run several repos one
-# after another in one window.
+# returns at once. On Windows, /nightlight:overnight launches the run this way
+# (through lib/detach.sh) so it shows its live output in a window you can watch,
+# instead of hiding inside the agent's session and dying with it. Pass a whole
+# `;` chain to run several repos one after another in one window.
 #
 # Terminal: Git Bash's mintty on Windows (a login shell with its icon, as its
 # shortcut opens), else the default Windows console; a Windows console running
@@ -37,6 +37,7 @@ nl_open_window() {
 
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
+      launched=1
       # Login shell, like the Git Bash shortcut: loads ~/.bashrc and its PATH.
       icon=/mingw64/share/git/git-for-windows.ico
       if command -v mintty >/dev/null && [[ -f "$icon" ]]; then
@@ -45,9 +46,8 @@ nl_open_window() {
         mintty -t nightlight /usr/bin/bash -l "$script" >/dev/null 2>&1 &
       else
         # No mintty: the default Windows console (Windows Terminal or conhost).
-        cmd //c start "" "$(cygpath -w "$(command -v bash)")" -l "$script" >/dev/null 2>&1
-      fi
-      launched=1 ;;
+        cmd //c start "" "$(cygpath -w "$(command -v bash)")" -l "$script" >/dev/null 2>&1 || launched=0
+      fi ;;
     Darwin)
       as="bash $(printf '%q' "$script")"; as="${as//\\/\\\\}"; as="${as//\"/\\\"}"
       osascript -e "tell application \"Terminal\" to do script \"$as\"" \
