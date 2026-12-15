@@ -19,6 +19,7 @@ git pull --quiet || echo "warn: could not pull latest nightlight rules, running 
 
 source lib/setup.sh && nl_setup
 source lib/settings.sh
+NL="$(nl_abspath .)"
 
 ARGS=""
 DIRS=()
@@ -35,4 +36,4 @@ done
 [[ ${#DIRS[@]} -gt 0 ]] || DIRS=("$(nl_abspath "$PROJECT_REPOS_DIR")")
 ADD_DIRS=()
 for d in "${DIRS[@]}"; do ADD_DIRS+=(--add-dir "$d"); done
-MSYS_NO_PATHCONV=1 claude "/nightlight$ARGS" --settings "$(nl_settings "${DIRS[@]}")" "${ADD_DIRS[@]}"
+MSYS_NO_PATHCONV=1 claude "/nightlight:nightlight$ARGS" --plugin-dir "$NL" --settings "$(nl_settings "${DIRS[@]}")" "${ADD_DIRS[@]}"

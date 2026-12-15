@@ -15,6 +15,7 @@ git pull --quiet || echo "warn: could not pull latest nightlight rules, running 
 
 source lib/setup.sh && nl_setup
 source lib/settings.sh
+NL="$(nl_abspath .)"
 
 REPO=""
 DEEP_FLAG=""
@@ -28,7 +29,7 @@ done
 
 if [[ -n "$REPO" ]]; then
   REPO="$(nl_resolve_repo "$REPO")" || exit 1
-  MSYS_NO_PATHCONV=1 claude "/discover-tasks$DEEP_FLAG" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
+  MSYS_NO_PATHCONV=1 claude "/nightlight:discover-tasks$DEEP_FLAG" --plugin-dir "$NL" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
 else
   # No repo given and no filter exists for discover, so every repo under
   # PROJECT_REPOS_DIR is in scope -- attach the whole folder as one --add-dir
@@ -36,5 +37,5 @@ else
   # nothing gets excluded). The /discover-tasks skill enumerates the repo
   # subdirectories itself once it's running.
   PROJECT_REPOS_DIR="$(nl_abspath "$PROJECT_REPOS_DIR")"
-  MSYS_NO_PATHCONV=1 claude "/discover-tasks$DEEP_FLAG" --settings "$(nl_settings "$PROJECT_REPOS_DIR")" --add-dir "$PROJECT_REPOS_DIR"
+  MSYS_NO_PATHCONV=1 claude "/nightlight:discover-tasks$DEEP_FLAG" --plugin-dir "$NL" --settings "$(nl_settings "$PROJECT_REPOS_DIR")" --add-dir "$PROJECT_REPOS_DIR"
 fi

@@ -13,12 +13,13 @@ git pull --quiet || echo "warn: could not pull latest nightlight rules, running 
 source lib/setup.sh && nl_setup
 source lib/settings.sh
 source lib/task-source.sh
+NL="$(nl_abspath .)"
 
 REPO="$1"
 
 if [[ -n "$REPO" ]]; then
   REPO="$(nl_resolve_repo "$REPO")" || exit 1
-  MSYS_NO_PATHCONV=1 claude "/plan-tasks" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
+  MSYS_NO_PATHCONV=1 claude "/nightlight:plan-tasks" --plugin-dir "$NL" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
 else
   # No repo given: only attach repos that actually have unplanned work -- a
   # TASKS.md with at least one unchecked item -- same gate overnight.sh's
@@ -40,5 +41,5 @@ else
     [[ $ERRORED -eq 0 ]] || { echo "error: task source failed for $ERRORED repo(s); no repos could be checked"; exit 1; }
     echo "no repos under PROJECT_REPOS_DIR have open tasks"; exit 0
   fi
-  MSYS_NO_PATHCONV=1 claude "/plan-tasks" --settings "$(nl_settings "${ADD_DIRS[@]}")" "${ADD_DIRS[@]}"
+  MSYS_NO_PATHCONV=1 claude "/nightlight:plan-tasks" --plugin-dir "$NL" --settings "$(nl_settings "${ADD_DIRS[@]}")" "${ADD_DIRS[@]}"
 fi

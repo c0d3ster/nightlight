@@ -22,6 +22,7 @@ git pull --quiet || echo "warn: could not pull latest nightlight rules, running 
 
 source lib/setup.sh && nl_setup
 source lib/settings.sh
+NL="$(nl_abspath .)"
 
 REPO=""
 LABELS=""
@@ -45,4 +46,4 @@ if [[ -z "$LABELS" ]]; then
   [[ "$source_name" == "github" ]] && LABELS="--labels" || LABELS="--no-labels"
 fi
 
-MSYS_NO_PATHCONV=1 claude "/tidy-issues $LABELS$SCOPE" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
+MSYS_NO_PATHCONV=1 claude "/nightlight:tidy-issues $LABELS$SCOPE" --plugin-dir "$NL" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"

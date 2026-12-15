@@ -12,6 +12,9 @@
 # - the force-push denies. They live here, not in the project file, so script
 #   sessions can't rewrite history while an interactive session in this
 #   checkout can still push a rebased branch.
+# - enabledPlugins turning off an installed nightlight plugin (marketplace or
+#   directory copy) for this session only, so the checkout's copy, loaded with
+#   --plugin-dir, is the one that runs.
 # Passed with --settings, the allowlist also holds in an untrusted checkout,
 # where Claude Code ignores a project file's allow rules.
 source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
@@ -37,5 +40,6 @@ nl_settings() {
     ] | map("Bash(bash \($p)/lib/\(.))")) | add)
     | .permissions.deny += (["", "-C * "] | map("Bash(git \(.)push *--force*)", "Bash(git \(.)push -f*)", "Bash(git \(.)push * -f*)"))
     | if $self then . else .permissions.deny += ["Edit(/\($nl)/**)"] end
+    | .enabledPlugins += {"nightlight@nightlight": false, "nightlight@synced": false}
   ' < "$nl/.claude/settings.json"
 }
