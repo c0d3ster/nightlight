@@ -23,7 +23,7 @@ One command takes a repo from never having used nightlight to an overnight run:
 
 It opens a session running [`/nightlight:nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under `PROJECT_REPOS_DIR`.
 
-**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run asks for the folder holding your repos and creates `.env` for you, and names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
+**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run asks for the folder holding your repos and creates `.env` in the [state dir](#state-dir) for you, and names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
 
 ## Requirements
 
@@ -58,12 +58,22 @@ Neither one creates symlinks, so Windows doesn't need Developer Mode.
 The overnight runner and the other scripts run from a clone.
 
 1. Clone this repo somewhere permanent.
-2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login, asks for the folder holding your repos, and writes `.env` from `.env.example`. You can also copy `.env.example` to `.env` and set `PROJECT_REPOS_DIR` yourself.
+2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login, asks for the folder holding your repos, and writes `.env` to the [state dir](#state-dir) from `.env.example`. You can also copy `.env.example` there as `.env` and set `PROJECT_REPOS_DIR` yourself.
 3. Adjust `CLAUDE.md` and `.claude/settings.json` if the defaults don't fit.
 
-`.env` is gitignored. It holds `PROJECT_REPOS_DIR`, and optionally `NIGHTLIGHT_MODEL` and `LINEAR_API_KEY`. The scripts read it before `claude` starts. The `Read(.env)` deny rule only stops the agent from reading env files.
+Scripts pull the latest nightlight before they start, but only in a clone.
 
 Target repos aren't added through Claude Code's `additionalDirectories` setting, which would be a permanent grant. The scripts pass `--add-dir` per run instead.
+
+### State dir
+
+Every script keeps its state in `~/.config/nightlight` (`$XDG_CONFIG_HOME/nightlight` if that's set), or in `NIGHTLIGHT_STATE_DIR` if you set it in your shell. Nothing is written to nightlight's own folder.
+
+- `.env` holds `PROJECT_REPOS_DIR`, and optionally `NIGHTLIGHT_MODEL` and `LINEAR_API_KEY`. The scripts read it before `claude` starts. Deny rules only stop the agent from reading env files.
+- `logs/` holds run logs, the per-repo lock and the Linear status ledger.
+- `stats/` holds cost and time totals.
+
+**Have a clone with its own `.env`, `logs/` or `stats/`?** The next script prints the `mv` command for them. Until you move `.env`, every script but `stats.sh` stops there.
 
 ### Contributing
 
@@ -128,7 +138,7 @@ Every script has a `pnpm` alias that takes the same args.
 - **Missed housekeeping:** if a run is interrupted before housekeeping, the next run catches up. In every task source, tasks whose PR already merged are skipped and housekeeping archives or closes them.
 - **Stacks:** tasks don't wait for review. Each task builds on the previous task's branch, even when that one needs a human step.
 
-Live output shows one `=== session started ===` / `=== session done ===` pair per task. A `gh api -X POST .../pulls` line means a PR was opened. Logs go to `logs/<repo>/<date>/`, named like the branches: `r<R>-<PP>-<t|i><NN>-<slug>.{jsonl,log,stderr.log}`, with `i` for issue tasks. Housekeeping gets its own set, and `r<R>-run.log` holds the whole run.
+Live output shows one `=== session started ===` / `=== session done ===` pair per task. A `gh api -X POST .../pulls` line means a PR was opened. Logs go to `logs/<repo>/<date>/` in the [state dir](#state-dir), named like the branches: `r<R>-<PP>-<t|i><NN>-<slug>.{jsonl,log,stderr.log}`, with `i` for issue tasks. Housekeeping gets its own set, and `r<R>-run.log` holds the whole run.
 
 ## Skills
 
@@ -265,7 +275,7 @@ In the target repo's `docs/nightlight-meta.json`:
 - **Tasks:** open issues on that team with a section label. Their ids look like `ENG-142`, so `--stop-after` doesn't work; `--limit` and `--stack` do.
 - **One team per repo:** don't share a team. Labels and the team are the only scope, so repos sharing a team would run each other's tasks.
 - `statuses` is optional. Each phase takes a status name, or `null` to leave the issue alone; `queued` defaults to `null`, and the others default to the values shown.
-- **Who moves status:** the runner sets `queued` and `started`, and housekeeping sets `review` and `done`. Housekeeping also restores any issue a run left behind to its original status, recorded in `logs/<repo>/status-ledger.json`.
+- **Who moves status:** the runner sets `queued` and `started`, and housekeeping sets `review` and `done`. Housekeeping also restores any issue a run left behind to its original status, recorded in the [state dir](#state-dir)'s `logs/<repo>/status-ledger.json`.
 - **Milestones and notes:** non-solo stacks are milestones inside a Linear project, and stack notes are a `stack-notes: <stack>` document.
 - **Why two channels:** the bash runner can't call MCP, so it reads through Linear's GraphQL API with `LINEAR_API_KEY`. Writes go through the Linear MCP server, so the key never reaches the model and each operation can be allowed or denied separately.
 - **What a session can edit:** `save_issue` and `save_comment` both create and edit, so allowing them lets a session change any issue in the workspace. The prompts read before writing, and the `delete_*` tools are denied.
@@ -274,7 +284,7 @@ In the target repo's `docs/nightlight-meta.json`:
 Setup:
 
 1. `gh auth login`, still needed for PRs.
-2. `LINEAR_API_KEY=...` in an env file. The target repo's env files are checked before nightlight's, gitignored files first, in the order `.env.local`, `.env.*.local`, `.env.*`, `.env`. Templates are skipped, and a warning prints if the file isn't gitignored.
+2. `LINEAR_API_KEY=...` in an env file. The target repo's env files are checked before the [state dir](#state-dir)'s, gitignored files first, in the order `.env.local`, `.env.*.local`, `.env.*`, `.env`. Templates are skipped, and a warning prints if the file is in a git repo but not gitignored.
 3. `claude mcp add --scope user --transport http linear https://mcp.linear.app/mcp`, then sign in with `/mcp`.
 
 ### Migrating
@@ -287,7 +297,7 @@ Setup:
 
 ## Model
 
-Overnight sessions default to `sonnet`. Set `NIGHTLIGHT_MODEL` in `.env` for every repo, or `"model"` in a repo's `docs/nightlight-meta.json` for one; the repo setting wins. Use an alias (`opus`, `sonnet`, `haiku`) to follow new releases, or a full model id to pin one version. The interactive skills use your session's model, and the two subagents use the `model:` in `.claude/agents/`.
+Overnight sessions default to `sonnet`. Set `NIGHTLIGHT_MODEL` in the [state dir](#state-dir)'s `.env` for every repo, or `"model"` in a repo's `docs/nightlight-meta.json` for one; the repo setting wins. Use an alias (`opus`, `sonnet`, `haiku`) to follow new releases, or a full model id to pin one version. The interactive skills use your session's model, and the two subagents use the `model:` in `.claude/agents/`.
 
 ## What you get in the morning
 
@@ -298,7 +308,7 @@ Overnight sessions default to `sonnet`. Set `NIGHTLIGHT_MODEL` in `.env` for eve
 
 Merge stacks bottom-up. Merge solo and housekeeping PRs in any order.
 
-`pnpm stats` reads `stats/<repo>.json`, which every session's cost, time and tokens are added to. Remote modes also read task counts from labels. One line per run goes to `stats/<repo>-history.jsonl`. `total_cache_read_tokens` should grow roughly in line with the work done; see `docs/stats-schema.json`.
+`pnpm stats` reads `stats/<repo>.json` in the [state dir](#state-dir), which every session's cost, time and tokens are added to. Remote modes also read task counts from labels. One line per run goes to `stats/<repo>-history.jsonl`. `total_cache_read_tokens` should grow roughly in line with the work done; see `docs/stats-schema.json`.
 
 ## Safety model
 

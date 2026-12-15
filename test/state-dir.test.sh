@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# The state dir: .env, logs/ and stats/ live outside nightlight's own folder.
+source "$(dirname "$0")/helpers.sh"
+source "$NL/lib/task-source.sh"
+source "$NL/lib/setup.sh"
+
+# Tracked files only, so never a real .env, logs/ or stats/.
+copy_nightlight() { mkdir -p "$1" && (cd "$NL" && git ls-files -z | tar --null -T - -cf -) | tar -xf - -C "$1"; }
+snapshot() { (cd "$1" && find . | sort && find . -type f -exec cksum {} + | sort); }
+
+test_run_from_a_read_only_copy() {
+  local app copy="$TMP/install/nightlight" before out
+  app="$(make_repo acme/app)"
+  printf '## Agent-Ready\n\n- [ ] #1 [stack: solo] **Fix login**\n' > "$app/TASKS.md"
+  git -C "$app" add TASKS.md && git -C "$app" commit -q -m tasks && git -C "$app" push -q origin main
+  echo '[]' > "$TMP/none.json"; route "GET repos/acme/app/pulls?state=all&per_page=100" "$TMP/none.json"
+  copy_nightlight "$copy"; [[ -f "$copy/overnight.sh" && ! -e "$copy/.git" ]] || fail "copy"
+  mkdir -p "$TMP/state"; echo "PROJECT_REPOS_DIR=$TMP" > "$TMP/state/.env"
+  before="$(snapshot "$copy")"; chmod -R a-w "$copy"
+
+  out="$(bash "$copy/overnight.sh" "$app" 2>&1 < /dev/null)" || fail "run failed: ${out: -600}"
+  eq "$(grep -c call "$GH_STUB_DIR/claude-calls")" 2 "the task and housekeeping ran"
+  lacks "$out" "could not pull" "no pull outside a checkout"
+  eq "$(snapshot "$copy")" "$before" "nothing written in the copy"
+
+  local name; name="$(basename "$app")"
+  compgen -G "$TMP/state/logs/$name/*/r1-run.log" >/dev/null || fail "run log in the state dir"
+  compgen -G "$TMP/state/logs/$name/*/r1-01-t1-fix-login.jsonl" >/dev/null || fail "task log in the state dir"
+  compgen -G "$TMP/state/logs/*.lock" >/dev/null && fail "lock released"
+  eq "$(jq -r '.lastSession.calls' "$TMP/state/stats/$name.json" | tr -d '\r')" 2 "stats in the state dir"
+  [[ -s "$TMP/state/stats/$name-history.jsonl" ]] || fail "history in the state dir"
+
+  eq "$(bash "$copy/stats.sh" "$name" | jq -r .sessions | tr -d '\r')" 2 "stats.sh <repo> reads the state dir"
+  eq "$(bash "$copy/stats.sh" | jq -r '"\(.repos) \(.sessions)"' | tr -d '\r')" "1 2" "stats.sh sums the state dir"
+  eq "$(snapshot "$copy")" "$before" "stats.sh writes nothing in the copy"
+  chmod -R u+w "$copy"
+}
+test_state_dir_location() {
+  eq "$(nl_state_dir)" "$(nl_abspath "$TMP/state")" "NIGHTLIGHT_STATE_DIR, created on first use"
+  eq "$(NIGHTLIGHT_STATE_DIR="" XDG_CONFIG_HOME="$TMP/xdg" nl_state_dir)" "$(nl_abspath "$TMP/xdg/nightlight")" "XDG_CONFIG_HOME"
+  eq "$(NIGHTLIGHT_STATE_DIR="" XDG_CONFIG_HOME="" HOME="$TMP/home" nl_state_dir)" "$(nl_abspath "$TMP/home/.config/nightlight")" "~/.config"
+  mkdir -p "$TMP/caller"
+  eq "$(NIGHTLIGHT_STATE_DIR=rel NL_CALLER_PWD="$TMP/caller" nl_state_dir)" "$(nl_abspath "$TMP/caller/rel")" "a relative dir is the caller's"
+}
+test_pull_only_in_a_checkout() {
+  git() { echo "git $*"; }
+  mkdir -p "$TMP/nl" && cd "$TMP/nl" || return
+  eq "$(nl_pull)" "" "no .git: no pull"
+  mkdir .git; eq "$(nl_pull)" "git pull --quiet" "a clone pulls"
+  git() { return 1; }; has "$(nl_pull)" "could not pull" "a failed pull only warns"
+  local f; for f in "$NL"/*.sh; do lacks "$(cat "$f")" 'git pull --quiet' "$f uses nl_pull"; done
+}
+# The notice prints a command that works as is, and is gone once .env has moved.
+test_legacy_state_notice() {
+  local out; mkdir -p "$TMP/my nl/logs/app" && cd "$TMP/my nl" || return
+  echo "PROJECT_REPOS_DIR=$TMP" > .env
+  out="$( (nl_setup < /dev/null) 2>&1)" && fail "stops until .env is moved"
+  eq "$(grep -c '^notice:' <<< "$out")" 1 "one line"
+  eval "$(sed -n 's/^notice:.*Move yours with: //p' <<< "$out")"
+  [[ -f "$TMP/state/.env" && -d "$TMP/state/logs/app" && ! -e .env && ! -e logs ]] || fail "the command moves everything"
+  mkdir stats; out="$( (nl_setup < /dev/null) 2>&1)" || fail "runs after the move"
+  eq "$out" "" "no notice once the state dir has .env"
+}
+test_linear_key_from_the_state_dir() {
+  mkdir -p "$TMP/app/docs" "$TMP/state"
+  echo '{"taskSource": "linear", "linear": {"teamId": "ENG"}}' > "$TMP/app/docs/nightlight-meta.json"
+  cd "$TMP" && echo 'LINEAR_API_KEY=cwd' > .env
+  unset LINEAR_API_KEY
+  has "$(load_task_source "$TMP/app")" "LINEAR_API_KEY not found" "the working folder's .env isn't read"
+  echo 'LINEAR_API_KEY=state' > "$TMP/state/.env"
+  load_task_source "$TMP/app" 2>"$TMP/e"; eq "$LINEAR_API_KEY" state
+  eq "$(cat "$TMP/e")" "" "no gitignore warning outside a git repo"
+  git init -q "$TMP/app"; echo 'LINEAR_API_KEY=repo' > "$TMP/app/.env"
+  load_task_source "$TMP/app" 2>"$TMP/e"; eq "$LINEAR_API_KEY" repo "the target repo wins"
+  has "$(cat "$TMP/e")" "not gitignored" "still warns in a git repo"
+}
+
+for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
+done_testing

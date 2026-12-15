@@ -163,8 +163,10 @@ test_housekeeping_prompts() {
   TASK_SOURCE=github; p="$(build_housekeeping_prompt "" "" 2)"
   has "$p" "repos/acme/tracker/issues/<n>/labels"; has "$p" "add the nl:blocked label"; lacks "$p" "TASKS.md"; no_graphql "$p"
   source "$NL/lib/task-source-linear.sh"
-  TASK_SOURCE=linear LINEAR_LEDGER=logs/app/status-ledger.json; p="$(build_housekeeping_prompt "" "" 2)"
-  has "$p" "recorded each one's original status in logs/app/status-ledger.json"; has "$p" "\"In Progress\" (started)"; has "$p" "addLabels"; no_graphql "$p"
+  echo '{"ENG-7": {"original": "Backlog", "set": "In Progress"}}' > "$TMP/ledger.json"
+  TASK_SOURCE=linear LINEAR_LEDGER="$TMP/ledger.json"; p="$(build_housekeeping_prompt "" "" 2)"
+  has "$p" '{"ENG-7":{"original":"Backlog","set":"In Progress"}}' "the ledger itself, not its path"; lacks "$p" "ledger.json"; has "$p" "\"In Progress\" (started)"; has "$p" "addLabels"; no_graphql "$p"
+  echo '{}' > "$TMP/ledger.json"; lacks "$(build_housekeeping_prompt "" "" 2)" "Part 3" "empty ledger"
   LINEAR_LEDGER=""; lacks "$(build_housekeeping_prompt "" "" 2)" "Part 3" "no ledger, nothing to restore"
 }
 

@@ -18,8 +18,8 @@ test_headless_fallback() {
   has "$out" "no terminal window to open here"
   local script; script="$(sed -n 's/^  bash //p' <<< "$out")"
   [[ -f "$script" ]] || fail "printed script exists: $script"
+  eq "$(dirname "$script")" "$(nl_abspath "$TMP/state")" "in the state dir"
   has "$(cat "$script")" $'\necho hi\n'
-  rm -f "$script"
 }
 
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done

@@ -18,7 +18,7 @@ set -e
 NL_CALLER_PWD="${NL_CALLER_PWD:-$PWD}"
 cd "$(dirname "$0")"
 source lib/paths.sh
-git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
+nl_pull
 
 source lib/setup.sh && nl_setup
 source lib/settings.sh

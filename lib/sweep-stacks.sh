@@ -13,7 +13,8 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
 repo="$(nl_abspath "${1:?usage: sweep-stacks.sh <repo-path> [--keep <stack>]...}")" || exit 1
 shift
-# The Linear key can come from nightlight's own env files, read relative to here.
+# A relative NIGHTLIGHT_STATE_DIR (the Linear key can be there) is the caller's.
+NL_CALLER_PWD="${NL_CALLER_PWD:-$PWD}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 source lib/jq.sh
 source lib/task-source.sh

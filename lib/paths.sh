@@ -8,6 +8,25 @@
 # platforms don't have -W and use pwd -P.
 nl_abspath() { (cd "$1" 2>/dev/null && { pwd -W 2>/dev/null || pwd -P; }); }
 
+# nl_state_dir: the folder holding .env, logs/ and stats/ (locks and the Linear
+# status ledger are under logs/), as an absolute path, created on first use. It
+# is never nightlight's own folder, which a plugin update replaces. Private to
+# the user, since .env can hold an API key.
+nl_state_dir() {
+  local config="${XDG_CONFIG_HOME:-$HOME/.config}" d
+  d="${NIGHTLIGHT_STATE_DIR:-$config/nightlight}"
+  [[ "$d" == /* || "$d" =~ ^[A-Za-z]:[\\/] ]] || d="${NL_CALLER_PWD:-$PWD}/$d"
+  (umask 077; mkdir -p "$d") && nl_abspath "$d" || { echo "error: can't create the state dir $d" >&2; return 1; }
+}
+
+# nl_pull: gets the latest nightlight, run from its folder. Only a clone pulls:
+# checking for its own .git (a file in a worktree) also skips an install folder
+# that happens to sit inside some other repo.
+nl_pull() {
+  [[ -e .git ]] || return 0
+  git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
+}
+
 # nl_resolve_repo <arg>: the target repo as an absolute path, or fails. In
 # order: an absolute path; "." or a relative path, against NL_CALLER_PWD;
 # nightlight's own folder name (this checkout); a bare name under

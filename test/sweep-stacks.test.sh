@@ -40,7 +40,7 @@ test_github_lookup_failure_sweeps_nothing() {
 }
 test_linear() {
   setup '{"taskSource": "linear", "linear": {"teamId": "ENG"}}'
-  echo 'LINEAR_API_KEY=k' > "$C/.env.local"; mkdir "$TMP/bin"
+  mkdir -p "$TMP/state" "$TMP/bin"; echo 'LINEAR_API_KEY=k' > "$TMP/state/.env" # helpers.sh's state dir
   cat > "$TMP/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 q="${!#}"
