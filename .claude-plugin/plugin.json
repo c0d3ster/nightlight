@@ -1,0 +1,19 @@
+{
+  "name": "nightlight",
+  "displayName": "nightlight",
+  "version": "0.1.0",
+  "description": "For Claude Code only: plan a repo's work into small tasks, then run them overnight as unattended sessions that open reviewable PRs. Nothing merges without you.",
+  "author": { "name": "Cody D.", "url": "https://github.com/c0d3ster" },
+  "homepage": "https://github.com/c0d3ster/nightlight",
+  "repository": "https://github.com/c0d3ster/nightlight",
+  "license": "MIT",
+  "keywords": ["overnight", "unattended", "tasks", "planning", "pull-requests", "github", "linear"],
+  "icon": "./docs/NightlightLogo.png",
+  "network": { "hosts": ["api.github.com", "api.linear.app"] },
+  "skills": "./.claude/skills/",
+  "agents": [
+    "./.claude/agents/task-scout.md",
+    "./.claude/agents/task-investigator.md",
+    "./.claude/agents/pr-fixer.md"
+  ]
+}

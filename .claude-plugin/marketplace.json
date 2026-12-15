@@ -1,0 +1,6 @@
+{
+  "name": "nightlight",
+  "description": "Unattended overnight Claude Code sessions that turn task queues into reviewable PRs.",
+  "owner": { "name": "Cody D.", "url": "https://github.com/c0d3ster" },
+  "plugins": [{ "name": "nightlight", "source": "./" }]
+}
