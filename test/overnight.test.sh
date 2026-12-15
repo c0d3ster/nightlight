@@ -169,6 +169,33 @@ test_housekeeping_prompts() {
   echo '{}' > "$TMP/ledger.json"; lacks "$(build_housekeeping_prompt "" "" 2)" "Part 3" "empty ledger"
   LINEAR_LEDGER=""; lacks "$(build_housekeeping_prompt "" "" 2)" "Part 3" "no ledger, nothing to restore"
 }
+# Every claude call in overnight.sh, with its continuation lines joined.
+test_every_session_gets_the_rules_file() {
+  local joined sessions
+  joined="$(grep -vE '^[[:space:]]*#' "$NL/overnight.sh")"; joined="${joined//\\$'\n'/ }"
+  sessions="$(grep -E '(^|[|;&(])[[:space:]]*claude[[:space:]]+-' <<< "$joined")"
+  [[ -n "$sessions" ]] || fail "found no claude call"
+  eq "$(grep -vF -e '--append-system-prompt-file "$NL_RULES"' <<< "$sessions")" "" "claude call without the rules file"
+  has "$joined" 'NL_RULES="$(nl_rules_file)"'
+}
+# The rules are in the system prompt: only the target repo's CLAUDE.md is named.
+test_no_prompt_names_nightlights_claude_md() {
+  TS_GITHUB_REPO=acme/tracker TS_LABELS_JSON='{}' TS_LINEAR_TEAM_ID=ENG TS_LINEAR_STATUSES_JSON='{}' EXTRA_INSTRUCTIONS="" NL_TEST_CMD="pnpm test"
+  source "$NL/lib/task-source-linear.sh"
+  local p own="target's CLAUDE.md" its="the one its CLAUDE.md names" rules='"Overnight Agent Workflow" rules in your system prompt'
+  for TASK_SOURCE in local github linear; do
+    for NL_TEST_SRC in saved detected ""; do
+      for p in "$(build_task_prompt "- [ ] #5 x" 5 solo main "" 01 1)" \
+        "$(build_task_prompt "- [ ] #5 x" 5 ui main "" 01 1 old-branch ref)" \
+        "$(build_task_prompt "- [ ] #5 x" 5 ui prev "## e" 01 1 "" ref)"; do
+        has "$p" "$rules" "$TASK_SOURCE task prompt"
+        p="${p//"$own"/}"; lacks "${p//"$its"/}" "CLAUDE.md" "$TASK_SOURCE task prompt"
+      done
+    done
+    p="$(build_housekeeping_prompt "TASK_RESULT: #1" "- #2" 2 " --keep a" "- #3")"
+    has "$p" ".claude/skills/housekeeping/SKILL.md" "$TASK_SOURCE housekeeping prompt"; lacks "$p" "CLAUDE.md" "$TASK_SOURCE housekeeping prompt"
+  done
+}
 
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
 done_testing

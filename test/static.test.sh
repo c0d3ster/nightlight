@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every script parses, and no script, skill, agent or CLAUDE.md calls gh's
+# Every script parses, and no script, skill, agent or rules file calls gh's
 # GraphQL commands (or gh api graphql).
 source "$(dirname "$0")/helpers.sh"
 cd "$NL" || exit 1
@@ -8,7 +8,7 @@ test_bash_n() { local f; for f in *.sh lib/*.sh test/*.sh test/bin/gh; do bash -
 test_no_graphql_gh() {
   local hits
   hits="$(grep -nE 'gh (issue|pr|label|repo) (view|list|create|edit|close|comment|merge|delete)|gh api graphql' \
-    *.sh lib/*.sh .claude/skills/*/SKILL.md .claude/agents/*.md CLAUDE.md)"
+    *.sh lib/*.sh .claude/skills/*/SKILL.md .claude/agents/*.md CLAUDE.md rules/*.md)"
   eq "$hits" "" "GraphQL gh commands"
 }
 test_settings_json() {
@@ -27,7 +27,7 @@ test_prd_contract() {
 # References use /nightlight:<skill> and `nightlight:<agent>`, since a bare name
 # can belong to another skill. Paths (/nightlight/lib, /overnight.sh) are fine.
 BARE='(^|[^:A-Za-z0-9_-])/(nightlight|plan-tasks|discover-tasks|migrate-tasks|tidy-issues|write-prd|review-prs|housekeeping|overnight)([^A-Za-z0-9.:/_-]|[.:]([^A-Za-z]|$)|$)|`(task-scout|task-investigator|pr-fixer)`'
-NAMED_FILES=(*.sh lib/*.sh README.md CLAUDE.md .claude/skills/*/SKILL.md .claude/agents/*.md)
+NAMED_FILES=(*.sh lib/*.sh README.md CLAUDE.md rules/*.md .claude/skills/*/SKILL.md .claude/agents/*.md)
 test_no_bare_names() {
   eq "$(grep -nE "$BARE" "${NAMED_FILES[@]}" | grep -vE '^README\.md:[0-9]+:The bare names still work')" "" "bare skill or agent names"
   eq "$(grep -c '^The bare names still work' README.md)" 1 "the one README note"

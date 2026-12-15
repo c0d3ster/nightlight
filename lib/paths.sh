@@ -19,6 +19,14 @@ nl_state_dir() {
   (umask 077; mkdir -p "$d") && nl_abspath "$d" || { echo "error: can't create the state dir $d" >&2; return 1; }
 }
 
+# nl_rules_file: the workflow rules every overnight session gets in its system
+# prompt, as an absolute path. Fails when the file is missing or empty.
+nl_rules_file() {
+  local f; f="$(nl_abspath "$(dirname "${BASH_SOURCE[0]}")/..")/rules/overnight.md"
+  [[ -s "$f" ]] || { echo "error: the workflow rules are missing: $f" >&2; return 1; }
+  printf '%s\n' "$f"
+}
+
 # nl_pull: gets the latest nightlight, run from its folder. Only a clone pulls:
 # checking for its own .git (a file in a worktree) also skips an install folder
 # that happens to sit inside some other repo.

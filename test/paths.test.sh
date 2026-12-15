@@ -92,6 +92,12 @@ test_repos_root() {
   local err; err="$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="" nl_repos_root 2>&1)" && fail "home with nothing set fails"
   has "$err" "no repo given"
 }
+test_rules_file() {
+  eq "$(nl_rules_file)" "$(native "$NL")/rules/overnight.md"
+  mkdir -p "$TMP/nl/lib" && cp "$NL/lib/paths.sh" "$TMP/nl/lib/"
+  local err; err="$(source "$TMP/nl/lib/paths.sh"; nl_rules_file 2>&1)" && fail "a missing rules file fails"
+  has "$err" "workflow rules are missing"
+}
 test_scripts_use_the_helpers() {
   local f
   for f in plan.sh discover.sh migrate.sh tidy.sh overnight.sh; do

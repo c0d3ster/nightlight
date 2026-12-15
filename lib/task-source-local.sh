@@ -23,7 +23,7 @@ ts_discovered_count() {
 # per task under $2 (clearing anything already there), and prints one line per
 # task to stdout: "<number>\t<effective-stack>\t<blockfile>", in file order.
 # Effective stack is the task's own [stack: x] tag, or -- per the
-# stack-by-default rule in CLAUDE.md -- whichever task before it in file order
+# stack-by-default rule in rules/overnight.md -- whichever task before it in file order
 # had one, computed here so callers don't have to re-derive inheritance once
 # --stack/--stop-after/--limit filter the list down.
 ts_list_tasks() {

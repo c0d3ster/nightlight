@@ -9,7 +9,7 @@ It's plain bash with no dependencies, dashboard or daemon. It reaches into a tar
 ## How it works
 
 - `overnight.sh` runs one fresh `claude -p` session per open task, plus one for housekeeping at the end. Tasks share no memory, so a task's cost is bounded by its own work.
-- Sessions launch from this repo, so its `CLAUDE.md` (workflow rules) and `.claude/settings.json` (permissions) apply to every target repo. The target's own `CLAUDE.md` supplies its conventions, and is never edited.
+- Sessions launch from this repo, so its `.claude/settings.json` (permissions) applies to every target repo. The workflow rules are in `rules/overnight.md`, which every session gets in its system prompt. The target's own `CLAUDE.md` supplies its conventions, and is never edited.
 - Each task gets its own `overnight/<date>/*` branch and PR. Tasks in the same `[stack: <name>]` chain onto each other and pass context forward through stack notes. A later task sees only the latest entry.
 - Each task ends with a `TASK_RESULT` line. Housekeeping checks those against the real branch and PR state, then updates the task list.
 
@@ -59,7 +59,7 @@ The overnight runner and the other scripts run from a clone.
 
 1. Clone this repo somewhere permanent.
 2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login. Nothing else is required. For optional settings, copy `.env.example` to the [state dir](#state-dir) as `.env`.
-3. Adjust `CLAUDE.md` and `.claude/settings.json` if the defaults don't fit.
+3. Adjust `rules/overnight.md` and `.claude/settings.json` if the defaults don't fit.
 
 Scripts pull the latest nightlight before they start, but only in a clone.
 

@@ -15,11 +15,14 @@ test_run_from_a_read_only_copy() {
   git -C "$app" add TASKS.md && git -C "$app" commit -q -m tasks && git -C "$app" push -q origin main
   echo '[]' > "$TMP/none.json"; route "GET repos/acme/app/pulls?state=all&per_page=100" "$TMP/none.json"
   copy_nightlight "$copy"; [[ -f "$copy/overnight.sh" && ! -e "$copy/.git" ]] || fail "copy"
+  rm "$copy/CLAUDE.md" # sessions get their rules from rules/overnight.md alone
   mkdir -p "$TMP/state"; echo "PROJECT_REPOS_DIR=$TMP" > "$TMP/state/.env"
   before="$(snapshot "$copy")"; chmod -R a-w "$copy"
 
   out="$(bash "$copy/overnight.sh" "$app" 2>&1 < /dev/null)" || fail "run failed: ${out: -600}"
   eq "$(grep -c call "$GH_STUB_DIR/claude-calls")" 2 "the task and housekeeping ran"
+  local rules; rules="$(nl_abspath "$copy")/rules/overnight.md"
+  eq "$(cat "$GH_STUB_DIR/claude-rules")" "$rules"$'\n'"$rules" "both sessions got the rules file"
   lacks "$out" "could not pull" "no pull outside a checkout"
   eq "$(snapshot "$copy")" "$before" "nothing written in the copy"
 
