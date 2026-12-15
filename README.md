@@ -241,6 +241,8 @@ In the target repo's `docs/nightlight-meta.json`:
 - **Who moves status:** the runner sets `queued` and `started`, and housekeeping sets `review` and `done`. Housekeeping also restores any issue a run left behind to its original status, recorded in `logs/<repo>/status-ledger.json`.
 - **Milestones and notes:** non-solo stacks are milestones inside a Linear project, and stack notes are a `stack-notes: <stack>` document.
 - **Why two channels:** the bash runner can't call MCP, so it reads through Linear's GraphQL API with `LINEAR_API_KEY`. Writes go through the Linear MCP server, so the key never reaches the model and each operation can be allowed or denied separately.
+- **What a session can edit:** `save_issue` and `save_comment` both create and edit, so allowing them lets a session change any issue in the workspace. The prompts read before writing, and the `delete_*` tools are denied.
+- **Login persistence:** 7 headless launches in a row reused the MCP login. Token refresh over several days and parallel launches are unverified.
 
 Setup:
 
