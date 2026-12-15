@@ -13,6 +13,7 @@ git pull --quiet || echo "warn: could not pull latest nightlight rules, running 
 
 source lib/setup.sh && nl_setup
 source lib/settings.sh
+NL="$(nl_abspath .)"
 
 REPO=""
 TO=""
@@ -34,4 +35,4 @@ if [[ "$TO" == "linear" ]]; then
   echo "warn: Linear team ${TEAM:-<chosen in session>} must be dedicated to this repo; dedupe matches any issue on the team." >&2
 fi
 
-MSYS_NO_PATHCONV=1 claude "/migrate-tasks --to $TO" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
+MSYS_NO_PATHCONV=1 claude "/nightlight:migrate-tasks --to $TO" --plugin-dir "$NL" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"

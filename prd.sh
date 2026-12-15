@@ -12,6 +12,7 @@ git pull --quiet || echo "warn: could not pull latest nightlight rules, running 
 
 source lib/setup.sh && nl_setup
 source lib/settings.sh
+NL="$(nl_abspath .)"
 
 REPO="${1:-}"
 [[ -n "$REPO" ]] || { echo "usage: pnpm prd <repo> [topic...]"; exit 1; }
@@ -20,4 +21,4 @@ TOPIC="$*"
 
 REPO="$(nl_resolve_repo "$REPO")" || exit 1
 
-MSYS_NO_PATHCONV=1 claude "/write-prd${TOPIC:+ $TOPIC}" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
+MSYS_NO_PATHCONV=1 claude "/nightlight:write-prd${TOPIC:+ $TOPIC}" --plugin-dir "$NL" --settings "$(nl_settings "$REPO")" --add-dir "$REPO"
