@@ -37,7 +37,7 @@ It opens a session running [`/nightlight:nightlight`](#skills), which sets the r
 
 ### Install the plugin
 
-This gives you the [skills](#skills) in any repo, with no clone.
+This gives you the [skills](#skills) in any repo and the `nightlight` terminal command, with no clone. Pick step 1 or 2, then do step 3.
 
 1. **From Anthropic's plugin directory:** look for nightlight at [claude.ai/directory](https://claude.ai/directory). If it's listed, add it there, and it shows up in Claude Code as `nightlight@synced` at your next session start.
 2. **From this repo's marketplace,** if it isn't listed or you'd rather install from GitHub:
@@ -51,11 +51,13 @@ This gives you the [skills](#skills) in any repo, with no clone.
 
 Neither one creates symlinks, so Windows doesn't need Developer Mode.
 
+3. **For overnight runs,** run `/nightlight:setup` once in a Claude session. It writes `~/.local/bin/nightlight`, so `nightlight overnight <repo>` works in any terminal, and tells you if `~/.local/bin` isn't on your `PATH`. The command looks up the plugin's current folder each time, so plugin updates don't need it again.
+
 **Used `install.sh` before?** Run `bash install.sh --unlink` in the clone you linked from. Those links count as your personal skills, so they take the bare names ahead of the plugin. It removes only links into that clone, and the script goes away in the release after v1.0.0.
 
-### Clone for overnight runs
+### Or run from a clone
 
-The overnight runner and the other scripts run from a clone.
+A clone lets you change the rules and permissions. Its scripts do the same as the `nightlight` command.
 
 1. Clone this repo somewhere permanent.
 2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login. Nothing else is required. For optional settings, copy `.env.example` to the [state dir](#state-dir) as `.env`.
@@ -87,44 +89,44 @@ The interactive scripts (`plan.sh`, `discover.sh` and so on) already do this, an
 
 ## Commands
 
-Every script has a `pnpm` alias that takes the same args.
+`nightlight` is the command [`/nightlight:setup`](#install-the-plugin) adds. In a clone, run the script instead, or its `pnpm` alias. All three take the same args.
 
-| Script                                     | pnpm                  | What it does                                                                                               |
-| ------------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `./discover.sh [repo] [--deep]`            | `pnpm discover`       | turn the repo's memory and PRDs into task candidates (with `--deep`, also its README, code and other docs) |
-| `./prd.sh <repo> [topic]`                  | `pnpm prd`            | draft a PRD in `docs/prd/` with you, then open and merge a PR                                              |
-| `./plan.sh [repo]`                         | `pnpm plan`           | break tasks down, number them, assign stacks                                                               |
-| `./overnight.sh [repo] [flags]`            | `pnpm overnight`      | the unattended run                                                                                         |
-| `./nightlight.sh [repo...] [step]`         | `pnpm nightlight`     | the whole flow in one session: `/nightlight:nightlight` (below)                                                       |
-| `./migrate.sh <repo> --to github\|linear`  | `pnpm migrate`        | move `TASKS.md` into issues, or adopt existing issues                                                      |
-| `./tidy.sh <repo> [--labels\|--no-labels] [--unlabeled-only]` | `pnpm tidy` | review every open GitHub issue: close shipped or stale ones, note partial work, narrow or fold; `--labels` labels and relabels |
-| `./stats.sh [repo]`                        | `pnpm stats`          | cost, time and task totals                                                                                 |
-| `bash test/run.sh`                         | `pnpm test`           | the test suite (bash, a `gh` stub, no network; CI runs it on every PR)                                     |
+| Command | In a clone | What it does |
+| --- | --- | --- |
+| `nightlight discover [repo] [--deep]` | `./discover.sh`, `pnpm discover` | turn the repo's memory and PRDs into task candidates (with `--deep`, also its README, code and other docs) |
+| `nightlight prd <repo> [topic]` | `./prd.sh`, `pnpm prd` | draft a PRD in `docs/prd/` with you, then open and merge a PR |
+| `nightlight plan [repo]` | `./plan.sh`, `pnpm plan` | break tasks down, number them, assign stacks |
+| `nightlight overnight [repo] [flags]` | `./overnight.sh`, `pnpm overnight` | the unattended run |
+| `nightlight nightlight [repo...] [step]` | `./nightlight.sh`, `pnpm nightlight` | the whole flow in one session: `/nightlight:nightlight` (below) |
+| `nightlight migrate <repo> --to github\|linear` | `./migrate.sh`, `pnpm migrate` | move `TASKS.md` into issues, or adopt existing issues |
+| `nightlight tidy <repo> [--labels\|--no-labels] [--unlabeled-only]` | `./tidy.sh`, `pnpm tidy` | review every open GitHub issue: close shipped or stale ones, note partial work, narrow or fold; `--labels` labels and relabels |
+| `nightlight stats [repo]` | `./stats.sh`, `pnpm stats` | cost, time and task totals |
+| | `bash test/run.sh`, `pnpm test` | the test suite (bash, a `gh` stub, no network; CI runs it on every PR) |
 
-- **Repo argument:** a path, including `.`, is read from where you run the command, so `nightlight overnight .` works from inside any repo. A bare name resolves against `PROJECT_REPOS_DIR` when it's set, else the folder you're in.
+- **Repo argument:** a path, including `.`, is read from where you run the command, so `nightlight overnight .` (or `<nightlight>/overnight.sh .`) works from inside any repo. A bare name resolves against `PROJECT_REPOS_DIR` when it's set, else the folder you're in.
 - **No repo:** `discover`, `plan`, `overnight` and `nightlight` cover every git repo at or under the folder you run them from that has work to do: run inside a repo for just that one, or from `~/Documents` for every repo below it. The search doesn't look inside a repo's own subfolders, skips hidden folders, `node_modules` and symlinks, and goes 4 levels deep (`NIGHTLIGHT_SCAN_DEPTH` changes that). From nightlight's own folder or your home folder, which don't say which repos you mean, they use `PROJECT_REPOS_DIR` instead, and stop with what to do when it isn't set.
 - **Latest rules:** `prd`, `discover`, `plan`, `overnight`, `nightlight`, `migrate` and `tidy` pull nightlight first.
 - **Interactive scripts:** `prd`, `discover`, `plan`, `nightlight`, `migrate` and `tidy` open a normal session with the skill already typed in, and write nothing until you approve.
 
 ```bash
-./prd.sh some-repo lead map # optional: draft a PRD in docs/prd/
-./discover.sh some-repo     # optional: collect task candidates
-./plan.sh some-repo         # break down anything new or vague
-./overnight.sh some-repo    # the unattended run
+nightlight prd some-repo lead map # optional: draft a PRD in docs/prd/
+nightlight discover some-repo     # optional: collect task candidates
+nightlight plan some-repo         # break down anything new or vague
+nightlight overnight some-repo    # the unattended run
 ```
 
 ## Running overnight
 
-`overnight.sh` is a script: it runs for hours and launches its own sessions, so start it from a terminal (`./overnight.sh some-repo`, or `<nightlight>/overnight.sh .` from inside the repo). Run it in `tmux` or a window you leave open, with sleep disabled (`/nightlight:overnight` and `/nightlight:nightlight` open one for you with `lib/new-window.sh`: mintty on Windows, Terminal.app on macOS, your desktop's terminal on Linux). Run one repo at a time per machine, since they share a usage pool: `./overnight.sh repo-a && ./overnight.sh repo-b`. With no repo, it runs every eligible repo in turn.
+`nightlight overnight` runs for hours and launches its own sessions, so start it from a terminal (`nightlight overnight some-repo`, or `nightlight overnight .` from inside the repo). In a clone, use `./overnight.sh` in its place. Run it in `tmux` or a window you leave open, with sleep disabled (`/nightlight:overnight` and `/nightlight:nightlight` open one for you with `lib/new-window.sh`: mintty on Windows, Terminal.app on macOS, your desktop's terminal on Linux). Run one repo at a time per machine, since they share a usage pool: `nightlight overnight repo-a && nightlight overnight repo-b`. With no repo, it runs every eligible repo in turn.
 
 ```bash
-./overnight.sh some-repo --stop-after 27     # through task #27
-./overnight.sh some-repo --limit 3           # dispatch 3 tasks
-./overnight.sh some-repo --stack auth        # only [stack: auth]
-./overnight.sh some-repo --only 31,27,40     # just these, in this order
-./overnight.sh --dry-run                     # print what would dispatch, change nothing
-./overnight.sh some-repo --extra-instructions "check the migration is reversible"
-./overnight.sh some-repo --force             # kill leftover sessions, take a stale lock
+nightlight overnight some-repo --stop-after 27     # through task #27
+nightlight overnight some-repo --limit 3           # dispatch 3 tasks
+nightlight overnight some-repo --stack auth        # only [stack: auth]
+nightlight overnight some-repo --only 31,27,40     # just these, in this order
+nightlight overnight --dry-run                     # print what would dispatch, change nothing
+nightlight overnight some-repo --extra-instructions "check the migration is reversible"
+nightlight overnight some-repo --force             # kill leftover sessions, take a stale lock
 ```
 
 - `--stop-after N` takes a task number, not a count. Tasks still run in order, so it marks where to stop.
@@ -152,12 +154,13 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | `/nightlight:migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
 | `/nightlight:tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/nightlight:migrate-tasks` runs it) |
 | `/nightlight:overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight:nightlight`) |
+| `/nightlight:setup`                             |                 | adds the `nightlight` command to your terminal, once per machine                                                                                 |
 | `/nightlight:review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
 | `/nightlight:housekeeping [repo]` | | closes or archives every task whose PR merged, moves Linear issues with an open PR to In Review, and cleans up finished stacks |
 
 The bare names still work too (`/plan-tasks` for `/nightlight:plan-tasks`), unless another skill or command already uses that name.
 
-Every skill investigates first and asks before writing, except `/nightlight:review-prs` and `/nightlight:housekeeping` (below).
+Every skill investigates first and asks before writing, except `/nightlight:review-prs` and `/nightlight:housekeeping` (below), and `/nightlight:setup`, which only writes `~/.local/bin/nightlight` and never replaces a file it didn't write.
 
 **`/nightlight:nightlight`** is the one to start with. It migrates repos that have never used nightlight (no `docs/nightlight-meta.json`), shows each repo's ready and unplanned counts, then asks where to start:
 

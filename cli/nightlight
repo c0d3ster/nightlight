@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# usage: nightlight <command> [args]
+#   overnight, plan, discover, prd, migrate, tidy, stats, nightlight
+# Runs <command>.sh from the nightlight folder this file is in, with the args
+# unchanged. In a terminal you reach it through the ~/.local/bin/nightlight shim
+# that /nightlight:setup writes (lib/shim.sh).
+
+root="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
+cmd="${1:-}"
+case "$cmd" in
+  overnight|plan|discover|prd|migrate|tidy|stats|nightlight)
+    shift
+    # A relative repo argument means the caller's folder (lib/paths.sh).
+    NL_CALLER_PWD="$PWD" exec bash "$root/$cmd.sh" "$@" ;;
+esac
+[[ -z "$cmd" ]] || echo "error: unknown command '$cmd'" >&2
+echo "usage: nightlight <overnight|plan|discover|prd|migrate|tidy|stats|nightlight> [args]" >&2
+exit 2
