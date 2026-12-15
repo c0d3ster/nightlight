@@ -87,6 +87,22 @@ claude --plugin-dir <nightlight>
 
 The interactive scripts (`plan.sh`, `discover.sh` and so on) already do this, and turn off an installed copy for that session.
 
+### Releasing
+
+`version` in `.claude-plugin/plugin.json` is semver, and it's the only place the version is set. Installed copies update only when it changes.
+
+1. Bump `version` in a PR and merge it. This repo's marketplace reads `main`, so its users can update from here on.
+2. Tag that commit on `main`, push the tag, and fast-forward `release` to it. Anthropic's directory tracks `release`, not `main`.
+
+   ```bash
+   git checkout main && git pull
+   git tag v1.2.3
+   git push origin v1.2.3
+   git push origin 'v1.2.3^{commit}:refs/heads/release'
+   ```
+
+The last command creates `release` the first time. After that, git refuses it if it isn't a fast-forward; don't force it.
+
 ## Commands
 
 `nightlight` is the command [`/nightlight:setup`](#install-the-plugin) adds. In a clone, run the script instead, or its `pnpm` alias. All three take the same args.
@@ -344,6 +360,28 @@ The denylist matches command text, so it's a guardrail, not a sandbox. It misses
 - Raw `gh api` merges and `git merge` stay denied.
 - `/nightlight:review-prs` merges through `lib/pr-review.sh merge`, after you approve the merge plan. No allow rule covers it, so it prompts unless your mode allows it.
 - Overnight task and housekeeping PRs always wait for you.
+
+## What nightlight runs and sends
+
+nightlight has no server and no telemetry. It runs on your machine, with your own `claude`, `gh`, git and Linear logins.
+
+**What it runs**
+
+- **Claude sessions:** an overnight run starts one `claude -p` session per task, plus one for housekeeping. The interactive commands open a normal `claude` session. Like any Claude Code session, they send what they read to your model provider.
+- **Permission settings:** every session nightlight starts gets its settings through `--settings`: the allow and deny lists from `.claude/settings.json`, and an `enabledPlugins` override that turns off the installed nightlight plugin. They apply to that session only. Your own Claude settings files are never changed.
+- **The guard:** each skill registers `lib/guard.sh` as a hook, which checks later calls in that session against the deny list, on your machine. It only adds prompts and never allows anything. If it can't read its rules, it blocks the call.
+
+**What it sends**
+
+- **GitHub:** REST calls to `api.github.com` through `gh api`, for PRs, issues, labels, milestones and comments. Git fetches from the target repo's `origin`, pushes task, task-list and PRD branches to it, plus fixes to the PR branches you review with `/nightlight:review-prs`, and deletes merged branches and interrupted overnight ones there. A clone also pulls nightlight's own updates.
+- **Linear, only in Linear mode:** the scripts call `api.linear.app` through `curl` with `LINEAR_API_KEY`, which they read from the target repo's env files or the [state dir](#state-dir)'s `.env`, to list tasks and set issue status. Sessions write issues, comments and stack notes through the Linear MCP server you connected.
+- **What a task needs:** sessions run the target repo's own commands, so package installs and tests reach whatever they reach. The allowlist also covers a browser (Playwright MCP) and reading and editing Claude docs, if you have those connected.
+
+**What it writes on your machine**
+
+- **The target repo:** your checkout, on the branches above.
+- **The [state dir](#state-dir):** `.env`, cost and time totals, the per-repo lock, the Linear status ledger, and run logs. The logs hold full session transcripts, including file contents the sessions read. They stay on your machine.
+- `~/.local/bin/nightlight`**:** written by `/nightlight:setup`, only when you run it.
 
 ## Prior art
 
