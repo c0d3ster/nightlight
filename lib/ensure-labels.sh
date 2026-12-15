@@ -14,8 +14,9 @@ source "$here/task-source-github.sh"
 meta="$repo/docs/nightlight-meta.json"
 TS_GITHUB_REPO="" TS_LABELS_JSON="{}"
 if [[ -f "$meta" ]]; then
-  jq -e . "$meta" >/dev/null 2>&1 || { echo "error: $meta is not valid JSON" >&2; exit 1; }
-  TS_GITHUB_REPO="$(jq -r '.github.repo // empty' "$meta")"
-  TS_LABELS_JSON="$(jq -c '.labels // {}' "$meta")"
+  json="$(cat "$meta")"
+  jq -e . <<< "$json" >/dev/null 2>&1 || { echo "error: $meta is not valid JSON" >&2; exit 1; }
+  TS_GITHUB_REPO="$(jq -r '.github.repo // empty' <<< "$json")"
+  TS_LABELS_JSON="$(jq -c '.labels // {}' <<< "$json")"
 fi
 ts_gh_ensure_labels "$repo" "$@"

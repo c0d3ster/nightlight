@@ -8,7 +8,7 @@
 nl_detect_test_cmd() {
   local r="$1" t
   if [[ -f "$r/package.json" ]]; then
-    t="$(jq -r '.scripts.test // empty' "$r/package.json" 2>/dev/null)"
+    t="$(jq -r '.scripts.test // empty' 2>/dev/null < "$r/package.json")"
     # npm init's placeholder only fails, so it isn't a test suite.
     if [[ -n $t && $t != *"no test specified"* ]]; then
       if [[ -f "$r/pnpm-lock.yaml" ]]; then echo "pnpm test"
@@ -38,7 +38,7 @@ nl_detect_test_cmd() {
 nl_test_cmd() {
   local meta="$1/docs/nightlight-meta.json"
   NL_TEST_CMD="" NL_TEST_SRC=""
-  [[ -f $meta ]] && NL_TEST_CMD="$(jq -r '.testCommand // empty' "$meta" 2>/dev/null)"
+  [[ -f $meta ]] && NL_TEST_CMD="$(jq -r '.testCommand // empty' 2>/dev/null < "$meta")"
   if [[ -n $NL_TEST_CMD ]]; then NL_TEST_SRC=saved; return; fi
   NL_TEST_CMD="$(nl_detect_test_cmd "$1")"
   [[ -n $NL_TEST_CMD ]] && NL_TEST_SRC=detected

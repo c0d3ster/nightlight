@@ -113,7 +113,7 @@ ts_gh_fetch() {
                rank: (([.labels[].name] | if index($ph) then 0 elif index($pl) then 2 else 1 end))})
     | (group_by(.gk) | map({key: .[0].gk, value: {rank: (map(.rank) | min), first: (map(.number) | min)}}) | from_entries) as $g
     | sort_by([$g[.gk].rank, $g[.gk].first, .number])
-  ' "$raw" > "$TS_GH_CACHE" || { rm -f "$raw" "$TS_GH_CACHE"; TS_GH_CACHE=""; return 1; }
+  ' < "$raw" > "$TS_GH_CACHE" || { rm -f "$raw" "$TS_GH_CACHE"; TS_GH_CACHE=""; return 1; }
   rm -f "$raw"
 }
 
@@ -125,7 +125,7 @@ ts_gh_fetch() {
 # Discovered items must never be dispatched.
 ts_is_eligible() {
   ts_gh_fetch "$1" || return 2
-  jq -e 'length > 0' "$TS_GH_CACHE" >/dev/null && return 0
+  jq -e 'length > 0' < "$TS_GH_CACHE" >/dev/null && return 0
   local n; n="$(ts_discovered_count "$1")" || return 2
   [[ "$n" -gt 0 ]]
 }
@@ -156,8 +156,8 @@ ts_list_tasks() {
   rm -f "$outdir"/*.task
   ts_gh_fetch "$repo_path" || return 1
 
-  # Comments go to jq through a file: a long thread passed as an argument
-  # would hit the kernel's per-argument size limit.
+  # Comments go to jq on stdin, after the cache: a long thread passed as an
+  # argument would hit the kernel's per-argument size limit.
   local idx=0 num stack ncom file comments="$outdir/.comments.json"
   while IFS=$'\t' read -r num stack ncom; do
     num="${num%$'\r'}"; stack="${stack%$'\r'}"; ncom="${ncom%$'\r'}"
@@ -168,15 +168,15 @@ ts_list_tasks() {
       gh_paged "repos/$TS_GITHUB_REPO/issues/$num/comments?per_page=100" > "$comments" \
         || { echo "error: reading comments of issue #$num failed" >&2; rm -f "$comments"; return 1; }
     fi
-    jq -r --argjson n "$num" --arg s "$stack" --slurpfile c "$comments" '
-      .[] | select(.number == $n)
+    cat "$TS_GH_CACHE" "$comments" | jq -rs --argjson n "$num" --arg s "$stack" '
+      .[1] as $c | .[0][] | select(.number == $n)
       | "- [ ] #\(.number) [stack: \($s)] \(.title)\n\n\(.body // "")"
-        + ([$c[0][]
+        + ([$c[]
             | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
             | "\n\n### Comment by \(.user.login // "unknown")\n\n\(.body // "")"] | join(""))
-    ' "$TS_GH_CACHE" | tr -d '\r' > "$file"
+    ' | tr -d '\r' > "$file"
     printf '%s\t%s\t%s\n' "$num" "$stack" "$file"
-  done < <(jq -r '.[] | "\(.number)\t\(.stack)\t\(.comments // 0)"' "$TS_GH_CACHE")
+  done < <(jq -r '.[] | "\(.number)\t\(.stack)\t\(.comments // 0)"' < "$TS_GH_CACHE")
   rm -f "$comments"
 }
 

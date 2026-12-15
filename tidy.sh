@@ -41,7 +41,7 @@ REPO="$(nl_resolve_repo "$REPO")" || exit 1
 
 # default: label only when the repo's task source is github
 if [[ -z "$LABELS" ]]; then
-  source_name="$(jq -r '.taskSource // "local"' "$REPO/docs/nightlight-meta.json" 2>/dev/null || echo local)"
+  source_name="$(jq -r '.taskSource // "local"' 2>/dev/null < "$REPO/docs/nightlight-meta.json" || echo local)"
   [[ "$source_name" == "github" ]] && LABELS="--labels" || LABELS="--no-labels"
 fi
 
