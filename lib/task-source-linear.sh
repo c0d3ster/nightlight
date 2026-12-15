@@ -106,7 +106,7 @@ ts_linear_fetch() {
                rank: (if (.priority // 0) == 0 then 5 else .priority end)})
     | (group_by(.gk) | map({key: .[0].gk, value: {rank: (map(.rank) | min), first: (map(.createdAt) | min)}}) | from_entries) as $g
     | sort_by([$g[.gk].rank, $g[.gk].first, .createdAt])
-  ' "$raw" > "$TS_LINEAR_CACHE" || { rm -f "$raw" "$TS_LINEAR_CACHE"; TS_LINEAR_CACHE=""; return 1; }
+  ' < "$raw" > "$TS_LINEAR_CACHE" || { rm -f "$raw" "$TS_LINEAR_CACHE"; TS_LINEAR_CACHE=""; return 1; }
   rm -f "$raw"
 }
 
@@ -118,7 +118,7 @@ ts_linear_fetch() {
 # and Discovered items must never be dispatched.
 ts_is_eligible() {
   ts_linear_fetch || return 2
-  jq -e 'length > 0' "$TS_LINEAR_CACHE" >/dev/null && return 0
+  jq -e 'length > 0' < "$TS_LINEAR_CACHE" >/dev/null && return 0
   local n; n="$(ts_discovered_count "$1")" || return 2
   [[ "$n" -gt 0 ]]
 }
@@ -163,9 +163,9 @@ ts_list_tasks() {
       | "- [ ] \(.identifier) [stack: \($s)] \(.title)\n\n\(.description // "")"
         + ([.comments.nodes[]?
             | "\n\n### Comment by \(.user.name // "unknown")\n\n\(.body // "")"] | join(""))
-    ' "$TS_LINEAR_CACHE" | tr -d '\r' > "$file"
+    ' < "$TS_LINEAR_CACHE" | tr -d '\r' > "$file"
     printf '%s\t%s\t%s\n' "$id" "$stack" "$file"
-  done < <(jq -r '.[] | "\(.identifier)\t\(.stack // "")"' "$TS_LINEAR_CACHE")
+  done < <(jq -r '.[] | "\(.identifier)\t\(.stack // "")"' < "$TS_LINEAR_CACHE")
 }
 
 # How this source writes a task id in the TASK_RESULT line: the bare identifier.
@@ -226,7 +226,7 @@ ts_linear_state_id() {
     TS_LINEAR_STATES_CACHE="$(mktemp)"
     jq '.data.workflowStates.nodes' <<< "$resp" > "$TS_LINEAR_STATES_CACHE"
   fi
-  jq -r --arg n "$name" 'map(select(.name | ascii_downcase == ($n | ascii_downcase))) | first.id // empty' "$TS_LINEAR_STATES_CACHE"
+  jq -r --arg n "$name" 'map(select(.name | ascii_downcase == ($n | ascii_downcase))) | first.id // empty' < "$TS_LINEAR_STATES_CACHE"
 }
 
 # Moves issue $1 to the status named $2. A status the team lacks warns and
@@ -250,13 +250,13 @@ ts_linear_move() {
   local ledger="$1" id="$2" phase="$3" target cur
   target="$(ts_linear_status_for "$phase")"
   [[ -n "$target" ]] || return 0
-  cur="$(jq -r --arg i "$id" '.[] | select(.identifier == $i) | .state.name // empty' "$TS_LINEAR_CACHE")"
+  cur="$(jq -r --arg i "$id" '.[] | select(.identifier == $i) | .state.name // empty' < "$TS_LINEAR_CACHE")"
   [[ -n "$cur" && "$cur" != "$target" ]] || return 0
   ts_linear_set_status "$id" "$target" || return 0
   mkdir -p "$(dirname "$ledger")"
   [[ -s "$ledger" ]] || echo '{}' > "$ledger"
   local tmp; tmp="$(mktemp)"
-  jq --arg i "$id" --arg o "$cur" --arg t "$target" '.[$i] = ((.[$i] // {original: $o}) + {set: $t})' "$ledger" > "$tmp" \
+  jq --arg i "$id" --arg o "$cur" --arg t "$target" '.[$i] = ((.[$i] // {original: $o}) + {set: $t})' < "$ledger" > "$tmp" \
     && mv "$tmp" "$ledger" || rm -f "$tmp"
 }
 
@@ -275,8 +275,8 @@ ts_linear_ledger_prune() {
     [[ -n "$cur" ]] || continue
     jq -e --arg c "$cur" 'index($c)' <<< "$sets" >/dev/null && continue
     local tmp; tmp="$(mktemp)"
-    jq --arg i "$id" 'del(.[$i])' "$ledger" > "$tmp" && mv "$tmp" "$ledger" || rm -f "$tmp"
-  done < <(jq -r 'keys[]' "$ledger")
+    jq --arg i "$id" 'del(.[$i])' < "$ledger" > "$tmp" && mv "$tmp" "$ledger" || rm -f "$tmp"
+  done < <(jq -r 'keys[]' < "$ledger")
 }
 
 # Optional grouping hooks (docs/prd/task-sources.md, "Linear"). A Linear

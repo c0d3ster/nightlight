@@ -19,7 +19,7 @@ task_counts() {
   (
     load_task_source "$path" >/dev/null 2>&1 || exit 0
     if [[ "$TASK_SOURCE" == local ]]; then
-      jq -c '{source: "local", completed: (.tasksCompleted // 0), blocked: (.tasksBlocked // 0)}' "$path/docs/nightlight-meta.json" 2>/dev/null
+      jq -c '{source: "local", completed: (.tasksCompleted // 0), blocked: (.tasksBlocked // 0)}' 2>/dev/null < "$path/docs/nightlight-meta.json"
       exit 0
     fi
     read -r ov man blk < <(ts_stats_counts "$path" 2>/dev/null) || exit 0
@@ -32,7 +32,7 @@ if [[ -n "$1" ]]; then
   FILE="stats/$1.json"
   [[ -f "$FILE" ]] || { echo "no stats for $1"; exit 1; }
   counts="$(task_counts "$1")"
-  if [[ -n "$counts" ]]; then jq --argjson t "$counts" '. + {tasks: $t}' "$FILE"; else cat "$FILE"; fi
+  if [[ -n "$counts" ]]; then jq --argjson t "$counts" '. + {tasks: $t}' < "$FILE"; else cat "$FILE"; fi
 else
   # Tracker counts summed over every repo that has stats and is reachable.
   all_counts="[]"
@@ -41,7 +41,7 @@ else
     c="$(task_counts "$(basename "$f" .json)")"
     [[ -n "$c" ]] && all_counts="$(jq -c --argjson c "$c" '. + [$c]' <<< "$all_counts")"
   done
-  jq -s --argjson tc "$all_counts" '{
+  cat stats/*.json 2>/dev/null | jq -s --argjson tc "$all_counts" '{
     repos: length,
     sessions: (map(.sessions) | add // 0),
     total_cost_usd: (map(.total_cost_usd) | add // 0),
@@ -57,5 +57,5 @@ else
       blocked: ($tc | map(.blocked // 0) | add // 0),
       repos_counted: ($tc | length)
     }
-  }' stats/*.json 2>/dev/null
+  }'
 fi

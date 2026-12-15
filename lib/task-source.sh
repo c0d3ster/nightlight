@@ -32,7 +32,7 @@ source "$NL_LIB/github.sh"
 # ts_stats_counts <repo> prints "<overnight> <manual> <blocked>" for stats.sh.
 # Local keeps file-based notes and meta counters and defines none of them.
 load_task_source() {
-  local repo_path="$1" meta="$1/docs/nightlight-meta.json"
+  local repo_path="$1" meta="$1/docs/nightlight-meta.json" json=""
   TASK_SOURCE=local TS_GITHUB_REPO="" TS_LINEAR_TEAM_ID="" TS_LINEAR_STATUSES_JSON="{}" TS_LABELS_JSON="{}"
   # The model every claude -p session for this repo runs on: the meta's
   # "model", else NIGHTLIGHT_MODEL from nightlight's .env (your plan is about
@@ -40,21 +40,24 @@ load_task_source() {
   # sonnet, haiku) follows the newest release of that family.
   NL_MODEL="${NIGHTLIGHT_MODEL:-sonnet}"
   if [[ -f "$meta" ]]; then
-    jq -e . "$meta" >/dev/null 2>&1 || { echo "error: $meta is not valid JSON"; return 1; }
-    TASK_SOURCE="$(jq -r '.taskSource // "local"' "$meta")"
-    TS_LABELS_JSON="$(jq -c '.labels // {}' "$meta")"
-    jq -e '(.model // "x") | type == "string" and length > 0' "$meta" >/dev/null \
+    # jq gets file contents on stdin, never a path: a native Windows jq can't
+    # open /c/... when MSYS path conversion is off.
+    json="$(cat "$meta")"
+    jq -e . <<< "$json" >/dev/null 2>&1 || { echo "error: $meta is not valid JSON"; return 1; }
+    TASK_SOURCE="$(jq -r '.taskSource // "local"' <<< "$json")"
+    TS_LABELS_JSON="$(jq -c '.labels // {}' <<< "$json")"
+    jq -e '(.model // "x") | type == "string" and length > 0' <<< "$json" >/dev/null \
       || { echo "error: model in $meta must be a non-empty string (an alias like sonnet or opus, or a full model id)"; return 1; }
-    NL_MODEL="$(jq -r --arg d "$NL_MODEL" '.model // $d' "$meta")"
+    NL_MODEL="$(jq -r --arg d "$NL_MODEL" '.model // $d' <<< "$json")"
   fi
   case "$TASK_SOURCE" in
     local) ;;
     github)
-      TS_GITHUB_REPO="$(jq -r '.github.repo // empty' "$meta")"
+      TS_GITHUB_REPO="$(jq -r '.github.repo // empty' <<< "$json")"
       ;;
     linear)
-      TS_LINEAR_TEAM_ID="$(jq -r '.linear.teamId // empty' "$meta")"
-      TS_LINEAR_STATUSES_JSON="$(jq -c '.linear.statuses // {}' "$meta")"
+      TS_LINEAR_TEAM_ID="$(jq -r '.linear.teamId // empty' <<< "$json")"
+      TS_LINEAR_STATUSES_JSON="$(jq -c '.linear.statuses // {}' <<< "$json")"
       [[ -n "$TS_LINEAR_TEAM_ID" ]] || { echo "error: taskSource is \"linear\" but linear.teamId is missing in $meta"; return 1; }
       LINEAR_API_KEY="$(env_get LINEAR_API_KEY "$repo_path" .)" || { echo "error: LINEAR_API_KEY not found in $repo_path env files or nightlight's own"; return 1; }
       export LINEAR_API_KEY

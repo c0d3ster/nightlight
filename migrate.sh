@@ -30,7 +30,7 @@ done
 REPO="$(nl_resolve_repo "$REPO")" || exit 1
 
 if [[ "$TO" == "linear" ]]; then
-  TEAM="$(jq -r '.linear.teamId // empty' "$REPO/docs/nightlight-meta.json" 2>/dev/null || true)"
+  TEAM="$(jq -r '.linear.teamId // empty' 2>/dev/null < "$REPO/docs/nightlight-meta.json" || true)"
   echo "warn: Linear team ${TEAM:-<chosen in session>} must be dedicated to this repo; dedupe matches any issue on the team." >&2
 fi
 

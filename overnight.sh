@@ -796,7 +796,7 @@ check_rate_limit_block() {
   RATE_LIMIT_RESETS_AT=""
 
   local info
-  info="$(jq -c 'select(.type == "rate_limit_event") | .rate_limit_info' "$raw_log" 2>/dev/null | tail -n1)"
+  info="$(jq -c 'select(.type == "rate_limit_event") | .rate_limit_info' 2>/dev/null < "$raw_log" | tail -n1)"
   [[ -z "$info" || "$info" == "null" ]] && return 0
 
   local status rate_type resets_at
@@ -872,11 +872,11 @@ Shell: the target repo is $repo_path. Write every path in commands exactly in th
         (.content | tostring)
       end) |
       gsub("\\[[0-9;]*[a-zA-Z]"; "")
-    ' "$DISPATCH_TMP_RAW" >> "$errlog"
+    ' < "$DISPATCH_TMP_RAW" >> "$errlog"
 
     check_rate_limit_block "$DISPATCH_TMP_RAW"
     local has_result
-    has_result="$(jq -c 'select(.type == "result")' "$DISPATCH_TMP_RAW" | tail -n1)"
+    has_result="$(jq -c 'select(.type == "result")' < "$DISPATCH_TMP_RAW" | tail -n1)"
 
     # Only pause when the window block actually coincided with a failed/cut-
     # short attempt -- a "rejected" event that the CLI itself recovered from
@@ -901,7 +901,7 @@ Shell: the target repo is $repo_path. Write every path in commands exactly in th
 # Pulls the last "TASK_RESULT: ..." line out of a task subprocess's final
 # assistant message(s). Empty if the subprocess never emitted one.
 extract_task_result() {
-  jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="text") | .text' "$1" \
+  jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="text") | .text' < "$1" \
     | grep -o 'TASK_RESULT:.*' | tail -n1
 }
 
@@ -918,7 +918,7 @@ update_stats() {
   local name="$1" raw_log="$2"
   mkdir -p stats
   local stats_file="stats/$name.json"
-  local result_line; result_line="$(jq -c 'select(.type == "result")' "$raw_log" | tail -n1)"
+  local result_line; result_line="$(jq -c 'select(.type == "result")' < "$raw_log" | tail -n1)"
   US_COST=0; US_DURATION_S=0; US_TURNS=0; US_CACHE_READ=0; US_CACHE_CREATION=0; US_INPUT=0; US_OUTPUT=0
   if [[ -z "$result_line" ]]; then
     echo "warn: no result event in $raw_log, skipping stats update"
@@ -974,7 +974,7 @@ validate_stats_shape() {
         check(($e.value.status | type) == "string"; "lastSession.tasks[\($e.key)].status missing or not a string")
       )
     ] | .[]
-  ' "$stats_file" 2>&1)"
+  ' < "$stats_file" 2>&1)"
   if [[ -n "$err" ]]; then
     echo "warn: $stats_file doesn't match docs/stats-schema.json:"
     echo "$err" | sed 's/^/  - /'
