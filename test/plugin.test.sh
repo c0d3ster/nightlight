@@ -41,6 +41,10 @@ test_directory_file_rules() {
   [[ -s LICENSE ]] || fail "no LICENSE"
   (( $(wc -w < README.md) >= 40 )) || fail "README under 40 words"
 }
+# Installs copy the mode git records; a Windows checkout can't show it is wrong.
+test_guard_is_executable() {
+  eq "$(git ls-files -s lib/guard.sh | cut -d' ' -f1)" 100755 "lib/guard.sh mode"
+}
 # A package.json with a lockfile at the plugin root is held for review.
 test_no_lockfile() {
   eq "$(git ls-files pnpm-lock.yaml package-lock.json yarn.lock bun.lock bun.lockb)" "" "no lockfile"
