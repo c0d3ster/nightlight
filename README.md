@@ -35,14 +35,45 @@ It opens a session running [`/nightlight:nightlight`](#skills), which sets the r
 
 ## Setup
 
+### Install the plugin
+
+This gives you the [skills](#skills) in any repo, with no clone.
+
+1. **From Anthropic's plugin directory:** look for nightlight at [claude.ai/directory](https://claude.ai/directory). If it's listed, add it there, and it shows up in Claude Code as `nightlight@synced` at your next session start.
+2. **From this repo's marketplace,** if it isn't listed or you'd rather install from GitHub:
+
+   ```bash
+   claude plugin marketplace add c0d3ster/nightlight
+   claude plugin install nightlight@nightlight
+   ```
+
+   Update with `claude plugin update nightlight@nightlight`. Marketplaces like this one don't auto-update by default.
+
+Neither one creates symlinks, so Windows doesn't need Developer Mode.
+
+**Used `install.sh` before?** Run `bash install.sh --unlink` in the clone you linked from. Those links count as your personal skills, so they take the bare names ahead of the plugin. It removes only links into that clone, and the script goes away in the release after v1.0.0.
+
+### Clone for overnight runs
+
+The overnight runner and the other scripts run from a clone.
+
 1. Clone this repo somewhere permanent.
 2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login, asks for the folder holding your repos, and writes `.env` from `.env.example`. You can also copy `.env.example` to `.env` and set `PROJECT_REPOS_DIR` yourself.
 3. Adjust `CLAUDE.md` and `.claude/settings.json` if the defaults don't fit.
-4. Optional: run `bash install.sh` to use the skills from inside any repo (see [Skills](#skills)).
 
 `.env` is gitignored. It holds `PROJECT_REPOS_DIR`, and optionally `NIGHTLIGHT_MODEL` and `LINEAR_API_KEY`. The scripts read it before `claude` starts. The `Read(.env)` deny rule only stops the agent from reading env files.
 
 Target repos aren't added through Claude Code's `additionalDirectories` setting, which would be a permanent grant. The scripts pass `--add-dir` per run instead.
+
+### Contributing
+
+To try skill or agent changes from any repo, load your clone for one session:
+
+```bash
+claude --plugin-dir <nightlight>
+```
+
+The interactive scripts (`plan.sh`, `discover.sh` and so on) already do this, and turn off an installed copy for that session.
 
 ## Commands
 
@@ -58,7 +89,6 @@ Every script has a `pnpm` alias that takes the same args.
 | `./migrate.sh <repo> --to github\|linear`  | `pnpm migrate`        | move `TASKS.md` into issues, or adopt existing issues                                                      |
 | `./tidy.sh <repo> [--labels\|--no-labels] [--unlabeled-only]` | `pnpm tidy` | review every open GitHub issue: close shipped or stale ones, note partial work, narrow or fold; `--labels` labels and relabels |
 | `./stats.sh [repo]`                        | `pnpm stats`          | cost, time and task totals                                                                                 |
-| `./install.sh [--unlink]`                  | `pnpm install-skills` | link the skills and agents into `~/.claude`                                                                |
 | `bash test/run.sh`                         | `pnpm test`           | the test suite (bash, a `gh` stub, no network; CI runs it on every PR)                                     |
 
 - **Repo argument:** a bare name resolves against `PROJECT_REPOS_DIR`. A path, including `.`, is read from where you run the script, so `<nightlight>/overnight.sh .` works from inside any repo. With no repo, `discover`, `plan`, `overnight` and `nightlight` cover every repo under `PROJECT_REPOS_DIR` with work to do.
@@ -151,13 +181,7 @@ The skills use three subagents, `nightlight:task-scout`, `nightlight:task-invest
 
 In a Claude Code cloud session there's no `--add-dir`, so name the target or pick it when asked.
 
-**From inside any repo:** run `bash install.sh` once per machine. Nothing links automatically. It symlinks the skills into `~/.claude/skills/` and the agents into `~/.claude/agents/`, so a `git pull` here updates them. Re-run it only when a skill or agent is added.
-
-- **Existing entries:** it deletes nothing. An existing copy of the same name moves to `~/.claude/backups/nightlight/`, and anything else is skipped.
-- **Removing:** `--unlink` removes only links into this checkout.
-- **Windows:** on Git Bash, enable Developer Mode first. The script sets `MSYS=winsymlinks:nativestrict` and stops if it still gets a copy instead of a link.
-
-This is a stopgap until nightlight ships as a plugin.
+**From inside any repo:** [install the plugin](#install-the-plugin).
 
 **Permissions outside nightlight:** skills can't ship permission rules, so each skill registers `lib/guard.sh` as a pre-tool-use hook. It only starts for `git`, `gh` and `rm` commands, `.env` reads and the few MCP tools on the deny list, so nothing else waits for it. Once a skill has run, any call in that session that matches the deny rules in `.claude/settings.json` prompts you first, even if an allow rule or auto mode would have let it through. It asks rather than refuses, so you can still merge or push in the same session after `/nightlight:discover-tasks`. Overnight runs don't rely on it: they apply the deny rules outright.
 
