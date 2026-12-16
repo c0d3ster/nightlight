@@ -91,5 +91,12 @@ test_windows_prints_the_command() {
   has "$(bash "$script" </dev/null)" "it ran" "the printed command starts the run"
 }
 
+# The skill is the only launcher: /nightlight:nightlight hands off to it.
+test_the_overnight_skill_launches_through_detach() {
+  local skill; skill="$(cat "$NL/.claude/skills/overnight/SKILL.md")"
+  has "$skill" 'bash <nl>/lib/detach.sh'
+  lacks "$skill" 'lib/new-window.sh' "no direct window launch"
+}
+
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
 done_testing
