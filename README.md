@@ -1,10 +1,45 @@
-![nightlight logo: a glowing green plug-in nightlight](docs/NightlightLogo.png)
+<p align="center">
+  <img src="docs/NightlightLogo.png" alt="nightlight logo: a glowing green plug-in nightlight" width="160">
+</p>
 
-# nightlight
+<h1 align="center">nightlight</h1>
 
-Leave a light on while you sleep. nightlight runs unattended Claude Code sessions against a repo's task list and opens the work as reviewable PRs. It never touches `main`.
+<p align="center"><strong>Leave a light on while you sleep.</strong></p>
 
-It's plain bash with no dependencies, dashboard or daemon. It reaches into a target repo with `--add-dir` for one session at a time and leaves nothing behind.
+Queue up tasks before bed. nightlight works through them overnight with Claude Code, one fresh session per task, and you wake up to reviewable PRs. Nothing lands on `main` until you merge it.
+
+<!-- Demo: a 30 to 60 second GIF or video of queueing tasks, the run, and the PRs waiting in the morning goes here. -->
+
+## Install
+
+```bash
+claude plugin marketplace add c0d3ster/nightlight
+claude plugin install nightlight@nightlight
+```
+
+Then run `/nightlight:setup` once in a Claude session to add the `nightlight` terminal command. You need Bash 4.3+, Claude Code, git, jq and the GitHub CLI logged in with `gh auth login` ([full requirements](#requirements)).
+
+## Use it
+
+In any repo, start Claude and run:
+
+```
+/nightlight:nightlight
+```
+
+It sets the repo up if it's new (including confirming its test command), finds and plans the work with you, ranks it, then starts the overnight run detached from your session. Nothing is written until you approve it. In the morning, review and merge the PRs, or run `/nightlight:review-prs` to work through feedback and merge stacks bottom-up.
+
+## Why nightlight
+
+- **No `--dangerously-skip-permissions`.** Sessions run in auto mode on top of an explicit allowlist and denylist. See the [safety model](#safety-model).
+- **You merge, not the agent.** Sessions can't merge their own work or edit their permissions. Every task PR waits for you.
+- **Stacked PRs for dependent work.** Tasks that build on each other chain as a stack and pass context forward through stack notes. Independent tasks branch from `main`.
+- **Bounded cost.** Every task gets a fresh session with no shared memory, so a task costs only its own work.
+- **Your tracker, your machine.** Tasks come from a `TASKS.md`, GitHub issues or Linear. It's plain bash with no server, daemon or telemetry ([what it runs and sends](#what-nightlight-runs-and-sends)).
+
+---
+
+The rest of this README is reference: [How it works](#how-it-works) · [Setup](#setup) · [Commands](#commands) · [Running overnight](#running-overnight) · [Skills](#skills) · [Task sources](#task-sources) · [Safety model](#safety-model)
 
 ## How it works
 
@@ -12,18 +47,6 @@ It's plain bash with no dependencies, dashboard or daemon. It reaches into a tar
 - Sessions launch from this repo, so its `.claude/settings.json` (permissions) applies to every target repo. The workflow rules are in `rules/overnight.md`, which `overnight.sh` passes to every session it starts as a system prompt addition. Other commands (plan, discover, migrate, tidy, prd) don't get it, so the skills carry the rules they depend on. The target's own `CLAUDE.md` supplies its conventions, and is never edited.
 - Each task gets its own `overnight/<date>/*` branch and PR. Tasks in the same `[stack: <name>]` chain onto each other and pass context forward through stack notes. A later task sees only the latest entry.
 - Each task ends with a `TASK_RESULT` line. Housekeeping checks those against the real branch and PR state, then updates the task list.
-
-## Quick start
-
-One command takes a repo from never having used nightlight to an overnight run:
-
-```bash
-./nightlight.sh some-repo   # or: pnpm nightlight some-repo
-```
-
-It opens a session running [`/nightlight:nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then starts the overnight run detached from the session (in a terminal window on Windows). Nothing is written until you approve it. With no repo it covers every repo under the folder you run it from (see [Repo argument](#commands)).
-
-**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
 
 ## Requirements
 
