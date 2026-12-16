@@ -273,11 +273,13 @@ Merge stacks bottom-up. Merge solo and housekeeping PRs in any order.
 
 ## Safety model
 
-- **No** `--dangerously-skip-permissions`**.** Overnight sessions run with an explicit allowlist and a denylist in `.claude/settings.json`. Anything the allowlist doesn't cover is refused.
+- **No** `--dangerously-skip-permissions`**.** Overnight sessions run in auto mode on top of an explicit allowlist and denylist in `.claude/settings.json`.
+- **Three gates, in order:** the denylist blocks first, in every mode. The allowlist then approves known-safe calls without a model in the loop. Anything else goes to auto mode's classifier, which blocks destructive or irreversible actions instead of letting the run fail on a harmless command shape.
+- **Classifier rules:** the `autoMode` block in `.claude/settings.json` names the trusted source control, hard-blocks pushes to `main` and edits to permission files, and soft-blocks pushes outside nightlight's branch prefixes. Claude Code ignores `autoMode` in a project settings file, so it only applies because the scripts pass the file with `--settings`. `claude --settings "$(bash -c 'source lib/settings.sh && nl_settings')" auto-mode config` shows the effective rules.
 - **The allowlist** covers tests, lint, build, safe git, and `gh api` on the issues, pulls, labels, milestones and search endpoints.
 - **Launch-time rules:** every script passes the settings with `--settings`, built by `lib/settings.sh`. It adds nightlight's own `lib/` scripts by absolute path, so a `lib/` dir written in the target can't borrow their allow rules. It also denies edits to the nightlight checkout unless it's the target. Passing them this way also keeps the allowlist when the checkout isn't a trusted workspace, where Claude Code ignores a project file's allow rules.
 - **The denylist** blocks:
-  - pushes naming `main` or `master` in any form, and force pushes
+  - pushes naming `main` or `master` in any form, force pushes, and `--mirror` or `--all` pushes
   - `git merge`, and `--no-verify` or `-n` on commit
   - `git -c` and option injection through `git -C`
   - `rm -rf` and `.env` reads
@@ -287,7 +289,7 @@ Merge stacks bottom-up. Merge solo and housekeeping PRs in any order.
 - **No self-merges:** sessions can't merge their own work or edit the permissions.
 - **Blocked tasks:** a task that needs judgment or credentials it lacks stops and is marked for you.
 
-The denylist matches command text, so it's a guardrail, not a sandbox. It misses combined short flags like `git commit -anm`, `git push --mirror` and `--all`. It also refuses a commit message that contains `-c` or `-n`. Turn on branch protection for `main` on every target repo: that's what actually enforces it.
+The denylist matches command text, so it's a guardrail, not a sandbox. It misses combined short flags like `git commit -anm`; in auto mode those fall to the classifier rather than a hard refusal. It also refuses a commit message that contains `-c` or `-n`. Turn on branch protection for `main` on every target repo: that's what actually enforces it.
 
 **One exception:** `/discover-tasks`, `/plan-tasks` and `/write-prd`, and `/migrate-tasks` after a separate yes, merge their own task-list or PRD PR once you've approved its content. They do it through `lib/merge-pr.sh`: a rebase merge over REST, then a best-effort branch delete.
 

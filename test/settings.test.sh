@@ -29,6 +29,12 @@ test_dogfooding_keeps_edits() {
   lacks "$(deny_rules "$(nl_settings "$NL/..")")" 'Edit(/' "a parent dir holding nightlight"
   lacks "$(deny_rules "$(nl_settings --add-dir "$NL")")" 'Edit(/' "flags skipped"
 }
+test_auto_mode_rules_pass_through() {
+  local out; out="$(nl_settings "$TMP")"
+  eq "$(jq -r '[.autoMode | .environment, .hard_deny, .soft_deny | index("$defaults") != null] | all' <<< "$out")" true "every autoMode list keeps the defaults"
+  has "$(deny_rules "$out")" 'Bash(git push *--mirror*)'
+  has "$(deny_rules "$out")" 'Bash(git -C * push *--all*)'
+}
 
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
 done_testing
