@@ -1,7 +1,7 @@
 {
   "name": "nightlight",
   "private": true,
-  "description": "Leave a light on while you sleep. Unattended Claude Code sessions that turn TASKS.md queues into reviewable PRs, with explicit permission allowlists and no unreviewed merges.",
+  "description": "Leave a light on while you sleep. From PRD to merged PRs in Claude Code, with the coding done overnight. Explicit permission allowlists and no unreviewed merges.",
   "scripts": {
     "nightlight": "bash nightlight.sh",
     "plan": "bash plan.sh",

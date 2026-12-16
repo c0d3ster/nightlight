@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Leave a light on while you sleep.</strong></p>
 
-Queue up tasks before bed. nightlight works through them overnight with Claude Code, one fresh session per task, and you wake up to reviewable PRs. Nothing lands on `main` until you merge it.
+<p align="center">From PRD to merged PRs in Claude Code, with the coding done overnight.</p>
 
 <!-- Demo: a 30 to 60 second GIF or video of queueing tasks, the run, and the PRs waiting in the morning goes here. -->
 
@@ -19,15 +19,17 @@ claude plugin install nightlight@nightlight
 
 Then run `/nightlight:setup` once in a Claude session to add the `nightlight` terminal command. You need Bash 4.3+, Claude Code, git, jq and the GitHub CLI logged in with `gh auth login` ([full requirements](#requirements)).
 
-## Use it
+## The workflow
 
-In any repo, start Claude and run:
+| Step | Skill | What happens |
+| --- | --- | --- |
+| 1. Spec it | `/nightlight:write-prd` | drafts a PRD in `docs/prd/` with you |
+| 2. Plan it | `/nightlight:discover-tasks`, `/nightlight:plan-tasks` | turns PRDs and the repo into tasks with acceptance criteria, numbered and grouped into stacks |
+| 3. Run it overnight | `/nightlight:overnight` | ranks the ready tasks with you, then runs one fresh session per task while you sleep, each opening its own PR |
+| 4. Review and merge | `/nightlight:review-prs` | answers review feedback, fixes and tests each PR, and merges stacks bottom-up once you approve |
+| 5. Clean up | `/nightlight:housekeeping` | closes or archives finished tasks and removes finished stacks |
 
-```
-/nightlight:nightlight
-```
-
-It sets the repo up if it's new (including confirming its test command), finds and plans the work with you, ranks it, then starts the overnight run detached from your session. Nothing is written until you approve it. In the morning, review and merge the PRs, or run `/nightlight:review-prs` to work through feedback and merge stacks bottom-up.
+To start, open Claude in any repo and run `/nightlight:nightlight`. It sets the repo up if it's new (including confirming its test command), then walks steps 2 and 3 in one session. Nothing is written until you approve it.
 
 ## Why nightlight
 
