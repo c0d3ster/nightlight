@@ -6,8 +6,8 @@
 # and the hook stays on for the rest of the session once the skill has run.
 # Overnight runs don't use it: --settings applies the deny rules outright.
 #
-# The rules are nl_settings' (the project file plus the script-only denies),
-# so a skill session still asks before a plain force-push. A lease push
+# The rules are the project file's plus nl_settings' force-push denies, so a
+# skill session still asks before a plain force-push. A lease push
 # (--force-with-lease, --force-if-includes) to a branch goes through: the guard
 # drops those flags before matching, so the main/master push rules still catch
 # one aimed at the default branch. Overnight runs keep denying all of them.
@@ -17,49 +17,31 @@
 # matching mirrors the rule text, like the settings rules themselves: a Bash
 # command is checked whole and per part of a chain (&&, ||, ;, |, newline), a
 # Read path by its basename, an MCP tool by name (case-insensitive).
+#
+# You wait for this before every call it sees, so it is a single jq and starts
+# nothing else. It also has to run in macOS's bash 3.2.
 
-source "$(dirname "${BASH_SOURCE[0]}")/settings.sh"
-input="$(cat)"
-tool="$(jq -r '.tool_name // empty' <<< "$input")"
+cd "${BASH_SOURCE[0]%/*}/.." && jq -c --slurpfile settings .claude/settings.json '
+  # The text between "<tool>(" and the closing ")", for that tool'"'"'s rules.
+  def patterns($tool): .[] | select(startswith($tool + "(") and endswith(")"))
+    | {rule: ., glob: .[($tool | length) + 1:-1]};
+  # A rule glob as a regex. A trailing ":*" means "starts with".
+  def regex: sub(":\\*$"; "*") | gsub("(?<c>[^A-Za-z0-9_* /-])"; "\\\(.c)") | gsub("\\*"; ".*") | "\\A\(.)\\z";
+  def hit($tool; $texts): first(patterns($tool) | (.glob | regex) as $re | select(any($texts[]; test($re; "s"))) | .rule);
 
-ask() {
-  jq -cn --arg r "nightlight flags this ($1, from its deny list)" \
-    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
-  exit 0
-}
-
-# matches <text> <rule-pattern>: the rule's glob, with a trailing ":*" meaning
-# "starts with".
-matches() {
-  local text="$1" pat="$2"
-  [[ "$pat" == *':*' ]] && pat="${pat%:\*}*"
-  # shellcheck disable=SC2053 # the pattern is a glob on purpose
-  [[ "$text" == $pat ]]
-}
-
-mapfile -t rules < <(nl_settings 2>/dev/null | jq -r '.permissions.deny[]?')
-[[ ${#rules[@]} -gt 0 ]] || { echo "nightlight guard: can't read deny rules from nl_settings" >&2; exit 2; }
-
-case "$tool" in
-  Bash)
-    cmd="$(jq -r '.tool_input.command // empty' <<< "$input" | sed -E 's/[[:space:]]--force-(with-lease|if-includes)(=[^[:space:]]*)?//g')"
-    mapfile -t parts < <(printf '%s\n' "$cmd" | awk '{gsub(/&&|\|\||;|\|/, "\n"); print}' | sed -E 's/^[[:space:](]+//; s/[[:space:])]+$//')
-    for rule in "${rules[@]}"; do
-      [[ "$rule" == 'Bash('*')' ]] || continue
-      pat="${rule#Bash(}"; pat="${pat%)}"
-      matches "$cmd" "$pat" && ask "$rule"
-      for part in "${parts[@]}"; do [[ -n "$part" ]] && matches "$part" "$pat" && ask "$rule"; done
-    done ;;
-  Read)
-    path="$(jq -r '.tool_input.file_path // empty' <<< "$input")"
-    for rule in "${rules[@]}"; do
-      [[ "$rule" == 'Read('*')' ]] || continue
-      pat="${rule#Read(}"; pat="${pat%)}"
-      matches "${path##*/}" "$pat" && ask "$rule"
-    done ;;
-  mcp__*)
-    for rule in "${rules[@]}"; do
-      [[ "${rule,,}" == "${tool,,}" ]] && ask "$rule"
-    done ;;
-esac
-exit 0
+  ($settings[0].permissions.deny // []) as $deny
+  | if ($deny | length) == 0 then error("no deny rules in .claude/settings.json") else . end
+  | ($deny + (["", "-C * "] | map("Bash(git \(.)push *--force*)", "Bash(git \(.)push -f*)", "Bash(git \(.)push * -f*)"))) as $rules
+  | (.tool_name // "") as $tool
+  | first(
+      if $tool == "Bash" then
+        (.tool_input.command // "" | gsub("\\s--force-(with-lease|if-includes)(=\\S*)?"; "")) as $cmd
+        | ([$cmd] + ($cmd | [splits("&&|[|][|]|;|[|]|\n")] | map(gsub("^[\\s(]+|[\\s)]+$"; "")))) as $texts
+        | $rules | hit("Bash"; $texts)
+      elif $tool == "Read" then
+        (.tool_input.file_path // "" | gsub("\\\\"; "/") | split("/") | last // "") as $name
+        | $rules | hit("Read"; [$name])
+      else $rules[] | select(ascii_downcase == ($tool | ascii_downcase)) end)
+  | {hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask",
+      permissionDecisionReason: "nightlight flags this (\(.), from its deny list)"}}
+' || { echo "nightlight guard: can't check this call against the deny rules (is jq installed?)" >&2; exit 2; }
