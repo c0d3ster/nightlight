@@ -1,6 +1,6 @@
 ---
 name: overnight
-description: Ranks the ready tasks across your repos by priority, gets your approval on the order, and launches overnight.sh with exactly that order in its own terminal window. Use when the work is already planned and you just want to run it; /nightlight:nightlight calls this as its last step.
+description: Ranks the ready tasks across your repos by priority, gets your approval on the order, and launches overnight.sh with exactly that order, detached from the session (in its own terminal window on Windows). Use when the work is already planned and you just want to run it; /nightlight:nightlight calls this as its last step.
 disable-model-invocation: true
 hooks:
   PreToolUse:
@@ -56,17 +56,21 @@ Rank from the titles and those signals. Open a task's full text (TASKS.md block,
 
 ## Step 3: approve
 
-1. Present one numbered list: rank, repo, id, stack, title, one-line reason. overnight runs one repo at a time and finishes each with housekeeping, so the run order is grouped: repos in order of their best-ranked task, each repo's tasks in ranked order. Show that grouped order and the exact commands it becomes: `bash <nl>/overnight.sh <repo> --only <id>,<id>,...` per repo, joined with `;` (a failing repo doesn't stop the next).
+1. Present one numbered list: rank, repo, id, stack, title, one-line reason. overnight runs one repo at a time and finishes each with housekeeping, so the run order is grouped: repos in order of their best-ranked task, each repo's tasks in ranked order. Show that grouped order and the exact commands it becomes: `bash <nl>/cli/nightlight overnight <repo> --only <id>,<id>,...` per repo, joined with `;` (a failing repo doesn't stop the next).
 2. Ask me to approve, reorder, drop tasks, or cap the count (for example "top 5"). Re-rank and show it again after any change; nothing runs until I approve.
 3. Validate: run each approved command with `--dry-run` appended, chained in one Bash call. Its output must list exactly the approved ids in the approved order; a `--only` error (a stack listed out of order) or a missing id means fix the list with me and re-validate.
 
 ## Step 4: launch
 
 1. Each repo in the approved order must be on its default branch (`git -C <repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD`, strip `origin/`, fall back to `main` then `master`) with a clean tree (`git -C <repo> status --porcelain` empty): overnight checks out and pulls the default branch itself, and a dirty tree breaks that. Any that isn't: name it and drop it from the command, or stop if I'd rather fix it first.
-2. Launch right away, without asking: the approval in Step 3 is the go. Run `bash <nl>/lib/new-window.sh "<the approved command line>"` (the whole `;` chain as one argument, so repos still run one at a time). It returns at once and opens one terminal window (mintty on Windows, Terminal.app on macOS, the desktop's terminal on Linux) with the run's live output. Never run overnight inside this session (no `run_in_background`): the run would die with the session and its output would be hidden. Tell me in a few lines:
-   - the window stays open after the run for its summary, and closing it early stops the run;
-   - logs land in `logs/<repo>/<date>/` in the state dir (`~/.config/nightlight` by default); keep the machine awake;
+2. Launch right away, without asking: the approval in Step 3 is the go. Run `bash <nl>/lib/detach.sh <first repo> "<the approved command line>"` (repo paths absolute; the whole `;` chain as one argument, so repos still run one at a time). Never run overnight inside this session any other way (no `run_in_background`): the run would die with the session. The script picks the launch for this machine:
+   - **Linux and macOS:** it starts the run detached, waits up to 20 seconds for the repo's lock, and prints the PID, the log path and the stop command. Closing this session doesn't affect the run. If it says the run already ended or a repo was refused, relay that output (usually another run holds the lock) and don't retry or add `--force` unless I ask.
+   - **Windows (Git Bash):** it opens one terminal window with the run's live output, which stays open afterwards for its summary. If it prints `no terminal window to open here`, relay the command it printed instead.
+
+   Tell me in a few lines:
+   - Linux and macOS: the PID, the log path (`tail -f` follows it), and the stop command exactly as printed. It stops the whole run and releases the lock; housekeeping is skipped, and the next run catches up;
+   - Windows: logs land in `logs/<repo>/<date>/` in the state dir (`~/.config/nightlight` unless `NIGHTLIGHT_STATE_DIR` or `XDG_CONFIG_HOME` moves it), and Ctrl+C in the window stops the run;
+   - keep the machine awake;
    - the plain command line, in case I'd rather run it in a terminal of my own;
    - `/nightlight:review-prs` for the morning.
-     If it prints `no terminal window to open here`, relay the command it printed instead.
 3. End with the approved run order and its command.
