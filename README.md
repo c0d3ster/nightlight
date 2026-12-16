@@ -159,6 +159,7 @@ This is a stopgap until nightlight ships as a plugin.
 
 **Permissions outside nightlight:** skills can't ship permission rules, so each skill registers `lib/guard.sh` as a pre-tool-use hook. Once a skill has run, any call in that session that matches the deny rules in `.claude/settings.json` prompts you first, even if an allow rule or auto mode would have let it through. It asks rather than refuses, so you can still merge or push in the same session after `/discover-tasks`. Overnight runs don't rely on it: they apply the deny rules outright.
 
+- **Needs the plugin:** the hook only finds the guard when nightlight is loaded as a plugin (`claude --plugin-dir <nightlight>`). Skills linked by `install.sh` run without it, so nothing prompts beyond your own permission rules.
 - **Allowlist:** it doesn't carry over, because a hook can't pre-approve a call. Calls it would have allowed go to auto mode's classifier, or prompt you in other modes.
 - **Subagents:** not covered. A skill's hook doesn't reach the agents it dispatches. `pr-fixer` commits and pushes to PR branches, under your session's permission mode; the other agents only read.
 - **Managed machines:** a managed `strictPluginOnlyCustomization` setting turns skill hooks off.
