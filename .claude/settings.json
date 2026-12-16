@@ -169,7 +169,7 @@
     "environment": [
       "$defaults",
       "Primary use: unattended overnight coding sessions that turn queued tasks into pull requests a human reviews and merges.",
-      "Source control: github.com/c0d3ster and every repository under it. Sessions start in the nightlight checkout and work in a target repo attached with --add-dir; that repo and its origin remote are as trusted as the working repo."
+      "Source control: github.com/c0d3ster and every repository under it. Sessions start in the nightlight folder (a git checkout or an installed plugin copy) and work in a target repo attached with --add-dir; that repo and its origin remote are as trusted as the working repo."
     ],
     "hard_deny": [
       "$defaults",
