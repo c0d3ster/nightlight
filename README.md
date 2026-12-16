@@ -112,8 +112,9 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | `/tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/migrate-tasks` runs it) |
 | `/overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and launches `overnight.sh` in its own window (the last step of `/nightlight`) |
 | `/review-prs [overnight\|<pr>...]`   |                 | answers review feedback, reviews each PR's own commits, fixes, tests, and merges stacks bottom-up                                                |
+| `/housekeeping [repo]` | | closes or archives every task whose PR merged, moves Linear issues with an open PR to In Review, and cleans up finished stacks |
 
-Every skill investigates first and asks before writing, except `/review-prs` (below).
+Every skill investigates first and asks before writing, except `/review-prs` and `/housekeeping` (below).
 
 **`/nightlight`** is the one to start with. It migrates repos that have never used nightlight (no `docs/nightlight-meta.json`), shows each repo's ready and unplanned counts, then asks where to start:
 
@@ -126,7 +127,8 @@ To execute, it runs `/overnight`, which reads each repo's dispatch queue with `o
 - **Local mode:** the only writes are the task list and `docs/nightlight-meta.json`, through a small PR the skill merges once you've approved its content.
 - **GitHub and Linear mode:** the writes are issues and labels.
 - **`/write-prd`:** writes only the PRD, through a PR it merges once you've approved the draft.
-- **`/review-prs`:** restacks stale PRs (with `--force-with-lease`), pushes fixes to the PR branches, and replies to the review threads it handled without asking, then asks once before merging (pass `merge` to approve up front, `review-only` to write nothing). It never touches task state; the next housekeeping run archives what merged.
+- **`/review-prs`:** restacks stale PRs (with `--force-with-lease`), pushes fixes to the PR branches, and replies to the review threads it handled without asking, then asks once before merging (pass `merge` to approve up front, `review-only` to write nothing). In GitHub and Linear mode it finishes with the `/housekeeping` steps.
+- **`/housekeeping`:** catches the task list up with merged PRs without asking, since a merged PR is the approval. The overnight runner's last session and `/review-prs` follow the same steps, so run it yourself only after merging by hand. In local mode it opens a housekeeping PR, so `/review-prs` leaves that to you.
 
 **Reviewing PRs:** `/review-prs` covers every open PR by default, or `overnight [<date>]` for one run's. The skill is the orchestrator and owns the stack. It first restacks stale PRs (ones whose parent was rebase-merged but which were never rebased), so every PR's diff against its base is only its own work. Then it answers CodeRabbit and human review feedback, so the review doesn't repeat it. Next it runs the built-in `/code-review` on each PR, drops duplicates and checks the task's acceptance criteria itself. A `pr-fixer` fixes what's real, one PR at a time. Merging goes bottom-up through `lib/pr-review.sh merge`, which retargets and restacks the PRs above each one. Feedback from authors without write access, other than known review bots (`NIGHTLIGHT_REVIEW_BOTS`), is ignored.
 

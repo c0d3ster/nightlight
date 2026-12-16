@@ -251,6 +251,15 @@ ts_close_group() {
   return 0
 }
 
+# Names of the stacks with an open issue, one per line, blocked ones included.
+ts_open_stacks() {
+  local raw
+  ts_gh_resolve_repo "$1" || return 1
+  raw="$(gh_issues "$TS_GITHUB_REPO" open)" || return 1
+  jq -r --arg p "$(ts_gh_label stackPrefix nl:stack:)" \
+    '[.[].labels[].name | select(startswith($p)) | ltrimstr($p)] | unique[]' <<< "$raw" | tr -d '\r'
+}
+
 # ---- Stack notes held by the tracker (docs/prd/task-sources.md, "Housekeeping") ----
 # One tracking issue per non-solo stack, titled "stack-notes: <stack>" and
 # labelled nl:stack-notes (no section label, so it is never dispatched or

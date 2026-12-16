@@ -198,7 +198,7 @@ test_merge_stops_on_conflict() {
 
 # merged_fixture <source>: a repo in that mode whose PRs cover each branch shape.
 merged_fixture() {
-  C="$(make_repo acme/app)"; mkdir -p "$C/docs"
+  C="$TMP/clone-acme-app"; [[ -d "$C" ]] || C="$(make_repo acme/app)"; mkdir -p "$C/docs"
   jq -n --arg s "$1" '{taskSource: $s}' > "$C/docs/nightlight-meta.json"
   jq -n 'def p($n; $s; $m; $h): {number: $n, state: $s, merged_at: $m, html_url: "u\($n)", head: {ref: $h}};
     [p(1; "closed"; "2026-11-07T01:00:00Z"; "overnight/2026-11-06/r2-01-tENG-1-old-token"),
@@ -213,22 +213,19 @@ merged_fixture() {
      p(10; "closed"; "2026-11-07T07:00:00Z"; "overnight/2026-11-06/r2-06-i46-issue")]' > "$TMP/all.json"
   route 'GET repos/acme/app/pulls?state=all&per_page=100' "$TMP/all.json"
 }
-test_merged_tasks_linear() {
+rows() { bash "$S" task-prs "$@" | jq -c 'map([.id, .state, .pr])'; }
+test_task_prs_linear() {
   merged_fixture linear
-  eq "$(bash "$S" merged-tasks "$C" | jq -c 'map([.id, .pr])')" '[["ENG-1",1],["ENG-2",6]]' "newest merged PR; none open, unmerged or non-task"
-  eq "$(bash "$S" merged-tasks "$C" eng-1 ENG-3 ENG-4 | jq -c 'map([.id, .url])')" '[["ENG-1","u1"]]' "only the ids asked for"
+  eq "$(rows "$C")" '[["ENG-1","merged",1],["ENG-2","merged",6],["ENG-4","open",5]]' "newest merged PR, open beats merged, closed unmerged and non-task left out"
+  eq "$(rows "$C" eng-1 ENG-3)" '[["ENG-1","merged",1]]' "only the ids asked for"
 }
-test_merged_tasks_github_ignores_legacy_numbers() {
-  merged_fixture github
-  eq "$(bash "$S" merged-tasks "$C" | jq -c 'map([.id, .pr])')" '[["46",10]]'
+test_task_prs_numbers_never_cross_sources() {
+  merged_fixture github; eq "$(rows "$C")" '[["46","merged",10]]' "GitHub: issue branches only"
+  merged_fixture local; eq "$(rows "$C" '#45' 46)" '[["45","merged",9]]' "local: task branches only"
 }
-test_merged_tasks_local_asks_nothing() {
-  merged_fixture local
-  eq "$(bash "$S" merged-tasks "$C")" '[]'; eq "$(ncalls)" 0 "no GitHub call"
-}
-test_merged_tasks_fails_when_gh_does() {
+test_task_prs_fails_when_gh_does() {
   merged_fixture linear; : > "$GH_STUB_DIR/routes"
-  bash "$S" merged-tasks "$C" >/dev/null 2>&1 && fail "a failed lookup must not read as nothing merged"
+  bash "$S" task-prs "$C" >/dev/null 2>&1 && fail "a failed lookup must not read as no PRs"
   return 0
 }
 
