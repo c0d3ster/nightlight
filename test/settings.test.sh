@@ -13,6 +13,9 @@ test_file_has_no_unanchored_script_rules() {
 test_script_rules_are_absolute() {
   local out; out="$(nl_settings "$TMP")"
   has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/stack-notes.sh:*)"
+  has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/sweep-stacks.sh:*)"
+  has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/pr-review.sh task-prs:*)"
+  lacks "$(allow_rules "$out")" "lib/pr-review.sh:*" "only the read-only lookup, never merge"
   has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/merge-pr.sh * chore/tasks-plan-*)"
   has "$(allow_rules "$out")" "Bash(bash $nl_real/lib/merge-pr.sh * docs/prd-*)"
   lacks "$(allow_rules "$out")" 'Bash(bash */lib/'

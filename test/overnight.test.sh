@@ -7,7 +7,7 @@ source "$NL/lib/task-source-github.sh"
 source "$NL/lib/git.sh"
 for fn in task_branch_token find_orphan_branches load_task_prs find_task_pr resolve_base_branch stack_branch_is_live \
   gh_prompt_prs gh_prompt_pr_create test_cmd_prompt build_task_prompt build_housekeeping_prompt \
-  build_housekeeping_prompt_github build_housekeeping_prompt_linear out_of_scope only_order dry_run_repo pr_checks_on merged_open_tasks; do
+  out_of_scope only_order dry_run_repo pr_checks_on merged_open_tasks; do
   eval "$(sed -n "/^$fn() {/,/^}/p" "$NL/overnight.sh")"
   declare -F "$fn" >/dev/null || { echo "can't load $fn from overnight.sh"; exit 1; }
 done
@@ -155,17 +155,17 @@ test_housekeeping_prompts() {
   TS_GITHUB_REPO=acme/tracker TS_LABELS_JSON='{}' TS_LINEAR_TEAM_ID=ENG TS_LINEAR_STATUSES_JSON='{}'
   local p
   TASK_SOURCE=local; p="$(build_housekeeping_prompt "TASK_RESULT: #1" "" 2 " --keep a")"
-  has "$p" "-f head=overnight/<YYYY-MM-DD>/r2-housekeeping -f base=main"; has "$p" "repos/acme/app/pulls/<number>"; no_graphql "$p"
-  lacks "$p" "earlier run's housekeeping never ran"
-  p="$(build_housekeeping_prompt "" "" 2 "" "" "- #12: PR #44 merged, but the task is still open in TASKS.md")"
-  has "$p" "earlier run's housekeeping never ran"; has "$p" "- #12: PR #44 merged"; has "$p" "count it in tasksCompleted"; no_graphql "$p"
-  TASK_SOURCE=github; p="$(build_housekeeping_prompt "" "" 2 "" /tmp/n)"
-  has "$p" "gh api -X PATCH repos/acme/tracker/issues/<n> -f state=closed -f state_reason=completed -f 'labels[]=<kept label>' -f 'labels[]=nl:overnight'"
-  has "$p" "repos/acme/tracker/issues?state=all&labels=nl:stack-notes"; has "$p" "repos/acme/tracker/milestones/<number> -f state=closed"
-  lacks "$p" "--repo"; no_graphql "$p"
+  has "$p" "$NL/.claude/skills/housekeeping/SKILL.md"; has "$p" "run number R is 2"; has "$p" "extra arguments: --keep a."
+  has "$p" "TASK_RESULT: #1"; has "$p" "NEEDS HUMAN: <exact steps>"; has "$p" "repos/acme/app/pulls/<number>"; no_graphql "$p"
+  lacks "$p" "earlier run's housekeeping never ran"; lacks "$p" "nl:blocked"
+  p="$(build_housekeeping_prompt "" "" 2 "" "- #12: PR #44 merged, but the task is still open in TASKS.md")"
+  has "$p" "earlier run's housekeeping never ran"; has "$p" "- #12: PR #44 merged"; has "$p" "extra arguments: (none)"; no_graphql "$p"
+  TASK_SOURCE=github; p="$(build_housekeeping_prompt "" "" 2)"
+  has "$p" "repos/acme/tracker/issues/<n>/labels"; has "$p" "add the nl:blocked label"; lacks "$p" "TASKS.md"; no_graphql "$p"
   source "$NL/lib/task-source-linear.sh"
-  TASK_SOURCE=linear; p="$(build_housekeeping_prompt "" "" 2 "" /tmp/n)"
-  has "$p" "gh api --paginate 'repos/acme/app/pulls?state=all&per_page=100'"; no_graphql "$p"
+  TASK_SOURCE=linear LINEAR_LEDGER=logs/app/status-ledger.json; p="$(build_housekeeping_prompt "" "" 2)"
+  has "$p" "recorded each one's original status in logs/app/status-ledger.json"; has "$p" "\"In Progress\" (started)"; has "$p" "addLabels"; no_graphql "$p"
+  LINEAR_LEDGER=""; lacks "$(build_housekeeping_prompt "" "" 2)" "Part 3" "no ledger, nothing to restore"
 }
 
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done

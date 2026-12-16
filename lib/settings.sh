@@ -31,7 +31,7 @@ nl_settings() {
   # (Windows rules use //c/...). The file goes in on stdin for the same reason.
   MSYS2_ARG_CONV_EXCL='*' jq -c --arg nl "$nl" --arg nlw "$nlw" --argjson self "$self" '
     .permissions.allow += ([$nl, $nlw] | unique | map(. as $p | [
-      "stack-notes.sh:*", "ensure-labels.sh:*", "github.sh slug:*",
+      "stack-notes.sh:*", "sweep-stacks.sh:*", "pr-review.sh task-prs:*", "ensure-labels.sh:*", "github.sh slug:*",
       "merge-pr.sh * chore/tasks-discover-*", "merge-pr.sh * chore/tasks-plan-*", "merge-pr.sh * chore/tasks-migrate-*",
       "merge-pr.sh * docs/prd-*"
     ] | map("Bash(bash \($p)/lib/\(.))")) | add)

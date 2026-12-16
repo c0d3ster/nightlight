@@ -28,6 +28,7 @@ source "$NL_LIB/github.sh"
 # ts_stack_notes_export <repo> <dir> [stack] writes <dir>/<stack>.md (entries)
 # and <stack>.ref (the tracker object) from the tracker; ts_stack_notes_write_instructions
 # <stack> <ref> is the prompt text telling a task session how to write its entry;
+# ts_open_stacks <repo> prints each stack that still has an open issue;
 # ts_stats_counts <repo> prints "<overnight> <manual> <blocked>" for stats.sh.
 # Local keeps file-based notes and meta counters and defines none of them.
 load_task_source() {

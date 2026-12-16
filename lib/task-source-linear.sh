@@ -288,6 +288,29 @@ ts_linear_ledger_prune() {
 ts_ensure_group() { return 0; }
 ts_close_group() { return 0; }
 
+# Names of the stacks with an open issue, one per line, blocked ones included.
+ts_open_stacks() {
+  [[ -n "${LINEAR_API_KEY:-}" ]] || { echo "error: LINEAR_API_KEY is not set" >&2; return 1; }
+  local team_type team_filter prefix after="" resp names=""
+  IFS=$'\t' read -r team_type team_filter < <(ts_linear_team_filter)
+  prefix="$(ts_linear_label stackPrefix nl:stack:)"
+  local query='query($team: '"$team_type"', $prefix: String!, $after: String) {
+    issues(first: 100, after: $after, filter: {
+      team: '"$team_filter"',
+      state: {type: {nin: ["completed", "canceled"]}},
+      labels: {some: {name: {startsWith: $prefix}}}
+    }) { pageInfo { hasNextPage endCursor } nodes { labels { nodes { name } } } }
+  }'
+  while :; do
+    resp="$(ts_linear_gql "$query" "$(jq -cn --arg t "$TS_LINEAR_TEAM_ID" --arg p "$prefix" --arg a "$after" \
+      '{team: $t, prefix: $p} + (if $a == "" then {} else {after: $a} end)')")" || return 1
+    names+="$(jq -r --arg p "$prefix" '.data.issues.nodes[].labels.nodes[].name | select(startswith($p)) | ltrimstr($p)' <<< "$resp")"$'\n'
+    jq -e '.data.issues.pageInfo.hasNextPage' <<< "$resp" >/dev/null || break
+    after="$(jq -r '.data.issues.pageInfo.endCursor' <<< "$resp" | tr -d '\r')"
+  done
+  printf '%s' "$names" | tr -d '\r' | sort -u
+}
+
 # ---- Stack notes held by the tracker (docs/prd/task-sources.md, "Housekeeping") ----
 # One Linear document per non-solo stack, titled "stack-notes: <stack>", attached
 # to the stack's project (found through its milestone, see /plan-tasks) or, with

@@ -713,20 +713,17 @@ Use status=done when the PR is open and every acceptance criterion is met; statu
   printf '%s' "$p"
 }
 
-# Builds the prompt for the single end-of-run housekeeping subprocess: every
-# dispatched task's TASK_RESULT line (collected by the caller across the
-# loop), plus which tasks were filtered out and left untouched this run.
+# Builds the prompt for the single end-of-run housekeeping subprocess. Only what
+# needs this run's results is here: recording blocked, needs-human and no-PR
+# outcomes, and restoring Linear statuses. Catching up with merged PRs is the
+# housekeeping skill's job, in every task source, so the session follows that file.
 build_housekeeping_prompt() {
-  local run_summary="$1" skipped_summary="$2" run="$3" keep_args="${4:-}" notes_dir="${5:-}" merged_summary="${6:-}"
-  if [[ "$TASK_SOURCE" == "github" ]]; then
-    build_housekeeping_prompt_github "$run_summary" "$skipped_summary" "$run" "$keep_args" "$notes_dir"
-    return
-  fi
-  if [[ "$TASK_SOURCE" == "linear" ]]; then
-    build_housekeeping_prompt_linear "$run_summary" "$skipped_summary" "$run" "$keep_args" "$notes_dir"
-    return
-  fi
-  local p="A target repo has been added to this session via --add-dir. This session runs ONLY the end-of-session housekeeping step from the \"Overnight Agent Workflow\" rules in CLAUDE.md (this repo, nightlight's own) -- this run just finished dispatching one fresh session per task, so you were not present for any of them. Do not attempt any task work yourself. This is run $run of today, so name the housekeeping branch overnight/<YYYY-MM-DD>/r$run-housekeeping.
+  local run_summary="$1" skipped_summary="$2" run="$3" keep_args="${4:-}" merged_summary="${5:-}"
+  local p="A target repo has been added to this session via --add-dir. This session runs ONLY the end-of-run housekeeping for it: this run just finished dispatching one fresh session per task, so you were not present for any of them. Do not attempt any task work yourself, and ask nothing: nobody is watching.
+
+First read $NL/.claude/skills/housekeeping/SKILL.md. Its <nl> is $NL, the target repo is the --add-dir, the run number R is $run, and <sweep> takes these extra arguments:${keep_args:- (none)}. Do part 1 below, then follow the skill's section for this repo's task source (\"$TASK_SOURCE\") as part 2.
+
+$(gh_prompt_prs)
 
 Here is what each dispatched task's own session reported when it finished, verbatim (one TASK_RESULT line per task attempted this run):
 ${run_summary:-"(no tasks were attempted this run)"}"
@@ -734,153 +731,53 @@ ${run_summary:-"(no tasks were attempted this run)"}"
   if [[ -n "$skipped_summary" ]]; then
     p="$p
 
-Tasks NOT attempted this run (filtered out by --stack/--stop-after/--limit) -- leave these exactly as-is in TASKS.md, they are neither done nor blocked, just out of scope this run:
+Tasks NOT attempted this run (filtered out by --stack/--stop-after/--only/--limit). They are neither done nor blocked, so part 1 records nothing for them; part 2 still covers them:
 $skipped_summary"
   fi
 
   if [[ -n "$merged_summary" ]]; then
     p="$p
 
-Tasks still open in TASKS.md whose task PR already merged -- an earlier run's housekeeping never ran for them (aborted, interrupted or failed). They are complete: confirm each PR with \`gh api repos/<owner>/<repo>/pulls/<PR> --jq '{state, merged_at}'\`, then archive it to this run's docs/tasks-archive/<YYYY-MM-DD>.md (task number, text, PR chain, and a note that an earlier run's housekeeping missed it), remove its line from TASKS.md, and count it in tasksCompleted. This applies even when the line above lists it as out of scope this run:
+Tasks still open in TASKS.md whose task PR already merged, because an earlier run's housekeeping never ran for them (aborted, interrupted or failed). Part 2 archives them, even when they are listed above as not attempted:
 $merged_summary"
   fi
 
   p="$p
 
-$(gh_prompt_prs)
+Part 1, record this run. The TASK_RESULT lines are a starting point, not ground truth: a task session can misreport, so confirm each PR and branch with git and the PR commands above before writing anything. A task whose PR merged or is open needs nothing here unless it reported needs-human."
 
-Treat the TASK_RESULT lines above as a starting point, not ground truth -- a task session can misreport, so confirm each PR/branch's actual state with git and the commands above before writing anything. Then follow the \"TASKS.md maintenance\" rules in CLAUDE.md exactly: check off or annotate each attempted task (NEEDS HUMAN / blocked as reported, with the note given), archive completed tasks to a new docs/tasks-archive/<date>.md, update tasksCompleted/tasksBlocked in docs/nightlight-meta.json, and open the housekeeping PR targeting main with $(gh_prompt_pr_create "overnight/<YYYY-MM-DD>/r$run-housekeeping" main).
-
-Before opening that PR, also run the stack-notes sweep, one deterministic script: bash $NL/lib/stack-notes.sh <target-repo-path>$keep_args (the target repo is the --add-dir). It deletes merged stack branches locally and on origin and git rms each finished stack's docs/stack-notes/<stack>.md, staged but not committed, so include those removals in the housekeeping commit and list them in the PR body. It reads TASKS.md itself for stacks with open tasks. Do not re-implement or second-guess its checks; report what it prints.
-
-Also check every [/] (NEEDS HUMAN) line already in TASKS.md, not just ones reported this run -- per CLAUDE.md, check each one's PR merge state and archive+remove any that have since merged.
-
-Also sweep every [!] (blocked) line in TASKS.md whose annotation blocks on a dependency (another task or a PR), not just ones reported this run -- per CLAUDE.md, check each referenced PR's merge state; if every dependency has merged, set the line back to [ ] and remove the BLOCKED annotation. Leave [!] lines blocked for any other reason, or whose PR check fails, exactly as they are.
-
-Likewise sweep every [x] (checked off) line in TASKS.md, not just ones reported this run -- a task checked off by hand is complete but would otherwise sit in TASKS.md forever. Confirm each one's PR state with the commands above, then archive+remove it and count it in tasksCompleted (a [x] whose PR has not merged goes back to [/] instead)."
-
-  printf '%s' "$p"
-}
-
-# GitHub-mode variant of build_housekeeping_prompt: the issues are the backlog,
-# so no TASKS.md edits, no archive file, no counters (stats.sh counts from the
-# nl:overnight label) and no stack-notes file (the tracker holds them). A normal
-# run is tracker writes plus branch deletion with no PR; see the "Abnormal run"
-# paragraph for the one case that commits.
-build_housekeeping_prompt_github() {
-  local run_summary="$1" skipped_summary="$2" run="$3" keep_args="${4:-}" notes_dir="${5:-}"
-  local overnight_label stack_notes_label
-  overnight_label="$(ts_gh_label overnight nl:overnight)"
-  stack_notes_label="$(ts_gh_label stackNotes nl:stack-notes)"
-  local r="$TS_GITHUB_REPO"
-  local blocked needs_human agent_ready verify research
-  blocked="$(ts_gh_label blocked nl:blocked)"
-  needs_human="$(ts_gh_label needsHuman nl:needs-human)"
-  agent_ready="$(ts_gh_label agentReady nl:agent-ready)"
-  verify="$(ts_gh_label verify nl:verify)"
-  research="$(ts_gh_label research nl:research)"
-  local p="A target repo has been added to this session via --add-dir. This session runs ONLY the end-of-session housekeeping step from the \"Overnight Agent Workflow\" rules in CLAUDE.md (this repo, nightlight's own) -- this run just finished dispatching one fresh session per task, so you were not present for any of them. Do not attempt any task work yourself. This is run $run of today, so name the housekeeping branch overnight/<YYYY-MM-DD>/r$run-housekeeping.
-
-This repo's backlog is GitHub Issues (taskSource \"github\"): the issues, not TASKS.md, are the task list. Do NOT create or edit TASKS.md or any docs/tasks-archive/ file, and skip the TASKS.md-specific maintenance rules in CLAUDE.md (glyphs, [/] / [!] / [x] sweeps, archiving). Task numbers below are issue numbers.
-
-$(gh_prompt_prs) Issues live in $r. Copy these commands: comment \`gh api -X POST repos/$r/issues/<n>/comments -F body=@<file>\`; close \`gh api -X PATCH repos/$r/issues/<n> -f state=closed -f state_reason=completed\`; add a label \`gh api -X POST repos/$r/issues/<n>/labels -f 'labels[]=<label>'\`; current labels \`gh api repos/$r/issues/<n> --jq '[.labels[].name]'\`. To remove a label, PATCH the issue with the whole set you keep (\`-f 'labels[]=<label>'\` once per label): labels[] on a PATCH replaces every label, so read the current set first. Wrap issue numbers in backticks in comments you write.
-
-Here is what each dispatched task's own session reported when it finished, verbatim (one TASK_RESULT line per task attempted this run):
-${run_summary:-"(no tasks were attempted this run)"}"
-
-  if [[ -n "$skipped_summary" ]]; then
-    p="$p
-
-Tasks NOT attempted this run (filtered out by --stack/--stop-after/--limit) -- leave these issues exactly as-is, they are neither done nor blocked, just out of scope this run:
-$skipped_summary"
+  if [[ "$TASK_SOURCE" == local ]]; then
+    printf '%s' "$p Everything goes in the one housekeeping commit and PR the skill describes, so do its \"Before starting\" checks first, with one difference: if a housekeeping PR is already open, carry on, and leave out whatever that PR already archives.
+- Reported done with pr=none (a Verify task that found the work already exists): archive it with the note.
+- Reported blocked: set the line to [!] with the reason from the note, and count it in tasksBlocked.
+- Reported needs-human: set the line to [/] with \"NEEDS HUMAN: <exact steps>\" (from the task PR description).
+- Anything the task PRs list as discovered work: add it under ## Discovered, unless it is already there."
+    return
   fi
 
+  local label=ts_gh_label
+  [[ "$TASK_SOURCE" != linear ]] || label=ts_linear_label
+  local blocked needs_human
+  blocked="$("$label" blocked nl:blocked)"; needs_human="$("$label" needsHuman nl:needs-human)"
+  if [[ "$TASK_SOURCE" == github ]]; then
+    p="$p Issues live in $TS_GITHUB_REPO. Comment with \`gh api -X POST repos/$TS_GITHUB_REPO/issues/<n>/comments -F body=@<file>\`, and add a label with \`gh api -X POST repos/$TS_GITHUB_REPO/issues/<n>/labels -f 'labels[]=<label>'\`. The runner already created the nl:* labels."
+  else
+    p="$p Make every tracker change through the Linear MCP tools (mcp__linear__*; load their schemas first). Add labels with save_issue's addLabels, which keeps the others. Create $blocked or $needs_human with create_issue_label if the team lacks it."
+  fi
   p="$p
-
-Treat the TASK_RESULT lines above as a starting point, not ground truth -- a task session can misreport, so confirm each PR/branch's actual state with git and the PR commands above before changing any issue. Then, per attempted task:
-- PR merged: comment linking the PR, then close it as completed and set its labels in that same PATCH: every current label except the status labels ($blocked, $needs_human), plus $overnight_label (see Counters below), e.g. \`gh api -X PATCH repos/$r/issues/<n> -f state=closed -f state_reason=completed -f 'labels[]=<kept label>' -f 'labels[]=$overnight_label'\`.
-- PR open, not merged: leave the issue open; no label change unless it reported needs-human.
-- Reported done with pr=none (a Verify task that found the work already exists): comment the note, then close it as completed.
+- Reported done with pr=none (a Verify task that found the work already exists): comment the note, then close the issue as completed, without the overnight label.
 - Reported blocked (no PR): add the $blocked label and comment the reason from the note.
-- Reported needs-human: add the $needs_human label and comment the exact steps (from the task PR description), then leave it open.
-Never close an issue whose PR has not merged, and never use a closing keyword to do it. The runner already created the nl:* labels, so don't create labels.
+- Reported needs-human: add the $needs_human label and comment the exact steps (from the task PR description). Leave it open."
 
-Also sweep every other open issue labeled $agent_ready, $verify or $research (this includes any also labeled $needs_human), not just ones reported this run: an earlier run's task PR may have merged since, and nothing else closes the issue. Task branches are named overnight/<date>/r<R>-<PP>-i<n>-<slug>, so list every PR once (the \"Every PR\" command above) and match -i<n>- in head (an older -t<n>- branch belongs to a pre-migration local task, never to this issue, unless that PR is still open). If that PR merged, handle it like the PR-merged case above (PR-link comment, close, $overnight_label in, status labels out). If it is still open, or there is no PR, leave the issue alone.
+  if [[ "$TASK_SOURCE" == linear ]]; then
+    local st_review st_started st_queued
+    st_review="$(ts_linear_status_for review)"; st_started="$(ts_linear_status_for started)"; st_queued="$(ts_linear_status_for queued)"
+    if [[ -n "$st_queued$st_started$st_review" && -n "${LINEAR_LEDGER:-}" ]]; then
+      p="$p
 
-Also flag, never silently resolve, any open issue carrying contradictory labels (e.g. $blocked together with $needs_human, or more than one section label): comment on the issue describing the conflict and mention it in your final message, but change no labels.
-
-Counters: whenever you close an issue because its overnight/* task PR merged (the per-task PR-merged case and the sweep above, not the pr=none case), also add the $overnight_label label in the same step (the closing PATCH above). stats.sh counts completions from that label, so do NOT touch docs/nightlight-meta.json or write any counter.
-
-Stack notes live in the tracker, one tracking issue per stack titled \"stack-notes: <stack>\" (label $stack_notes_label), not in a file. After all the closes above, run the stack-notes sweep, one deterministic script: bash $NL/lib/stack-notes.sh <target-repo-path> --remote ${notes_dir:-<notes-dir>}$keep_args (the target repo is the --add-dir), adding one more --keep <name> for every stack that still has an open issue labeled nl:stack:<name>. It deletes merged stack branches locally and on origin and prints \"finished <stack>\" for each finished stack. For each finished stack, retitle its tracking issue: find it with \`gh api 'repos/$r/issues?state=all&labels=$stack_notes_label&per_page=100' --jq '.[] | {number, title}'\` and run \`gh api -X PATCH repos/$r/issues/<number> -f title='[done] stack-notes: <stack>'\` (skip one already prefixed [done]). Do not re-implement or second-guess the sweep's checks; report what it prints in your final message.
-
-Abnormal run: a normal run commits nothing and opens NO PR; the tracker writes above and the branch deletions are the whole job. The one abnormal case is a \"removed-legacy <stack>\" line from the sweep, a docs/stack-notes/<stack>.md file left from before notes moved to the tracker, already staged with git rm. Only then create overnight/<YYYY-MM-DD>/r$run-housekeeping from main, commit the staged removals, and open a PR chore: session housekeeping <date> targeting main, listing the removed files in the body. Otherwise create no branch, no commit and no PR. Open that PR with $(gh_prompt_pr_create "overnight/<YYYY-MM-DD>/r$run-housekeeping" main). Anything else odd (a failed gh call, a flagged label conflict) goes in your final message and the issue comments, not a PR.
-
-Milestones: each non-solo stack is a GitHub milestone titled with the stack name. For every stack the sweep just reported as finished (same condition: every Branch: PR merged, no open nl:stack:<name> issue), close its milestone: find it with \`gh api 'repos/$r/milestones?state=all&per_page=100' --jq '.[] | {number, title, state}'\`, then \`gh api -X PATCH repos/$r/milestones/<number> -f state=closed\` (skip it if already closed). Never touch solo, and never close a milestone for a stack the sweep kept. A stack resumed this run (dispatched, or with an open nl:stack issue) whose milestone is closed gets reopened with -f state=open. If a gh api call fails, note it in your final message and continue; the label is authoritative."
-
-  printf '%s' "$p"
-}
-
-# Linear-mode variant of build_housekeeping_prompt_github: same structure, but
-# every tracker write goes through the Linear MCP tools instead of gh issue.
-# PR state still comes from gh api REST (the code lives on GitHub).
-build_housekeeping_prompt_linear() {
-  local run_summary="$1" skipped_summary="$2" run="$3" keep_args="${4:-}" notes_dir="${5:-}"
-  local overnight_label
-  overnight_label="$(ts_linear_label overnight nl:overnight)"
-  local blocked needs_human agent_ready verify research
-  blocked="$(ts_linear_label blocked nl:blocked)"
-  needs_human="$(ts_linear_label needsHuman nl:needs-human)"
-  agent_ready="$(ts_linear_label agentReady nl:agent-ready)"
-  verify="$(ts_linear_label verify nl:verify)"
-  research="$(ts_linear_label research nl:research)"
-  local st_review st_done st_started st_queued status_rules
-  st_review="$(ts_linear_status_for review)"; st_done="$(ts_linear_status_for done)"
-  st_started="$(ts_linear_status_for started)"; st_queued="$(ts_linear_status_for queued)"
-  status_rules="Statuses: the team's statuses are configured, not assumed. Review status: ${st_review:-none (never write one)}. Done status: ${st_done:-none (never write one, merged issues keep their current status)}. Whenever this prompt says to move an issue to one of them, pass that exact name as save_issue's state, after list_issue_statuses shows the team has it; if the team lacks it, skip the status move, note it in your final message, and still do the label and comment parts. A status move never replaces the label and comment rules."
-  local status_restore=""
-  if [[ -n "$st_queued$st_started$st_review" && -n "${LINEAR_LEDGER:-}" ]]; then
-    status_restore="
-
-Status ledger: the runner moved issues to ${st_queued:+\"$st_queued\" (queued) }${st_started:+\"$st_started\" (started) }${st_review:+\"$st_review\" (review) }and recorded each one's original status in $LINEAR_LEDGER (a JSON object mapping issue id to {original, set}; read it with the Read tool, and skip this whole section if the file is missing or empty). Never edit that file, the runner prunes it. For every entry, get_issue it and confirm its current status name equals its \"set\" value (otherwise someone already moved it: leave it). Then check its task PR (match the id case-insensitively in head, as in the sweep below): merged means the PR-merged rule applies (Done); open means it stays in ${st_review:-its current status}; no PR or a PR closed unmerged means restore it with save_issue to the entry's \"original\" status name (a crash, --limit or a blocked task left it behind), and say so in your final message. A restored issue keeps any $blocked or $needs_human label it was given this run."
+Part 3, after the skill's steps: restore leftover statuses. The runner moved issues to ${st_queued:+\"$st_queued\" (queued) }${st_started:+\"$st_started\" (started) }and recorded each one's original status in $LINEAR_LEDGER, a JSON object mapping issue id to {original, set}. Read it with the Read tool; skip this part if it is missing or empty, and never edit it (the runner prunes it). For each entry whose issue has no PR, or only PRs closed unmerged: get_issue it, and if its current status is still the entry's \"set\" value, restore it with save_issue to \"original\" (a crash, --limit or a blocked task left it behind) and say so in your final message. If the status differs, someone already moved it: leave it. A restored issue keeps any $blocked or $needs_human label."
+    fi
   fi
-  local p="A target repo has been added to this session via --add-dir. This session runs ONLY the end-of-session housekeeping step from the \"Overnight Agent Workflow\" rules in CLAUDE.md (this repo, nightlight's own) -- this run just finished dispatching one fresh session per task, so you were not present for any of them. Do not attempt any task work yourself. This is run $run of today, so name the housekeeping branch overnight/<YYYY-MM-DD>/r$run-housekeeping.
-
-This repo's backlog is Linear issues (taskSource \"linear\", team $TS_LINEAR_TEAM_ID): the issues, not TASKS.md, are the task list. Do NOT create or edit TASKS.md or any docs/tasks-archive/ file, and skip the TASKS.md-specific maintenance rules in CLAUDE.md. Task ids below are Linear identifiers (e.g. ENG-142). Make every tracker change through the Linear MCP tools (mcp__linear__*: list_issues, get_issue, save_issue, save_comment, list_issue_labels, create_issue_label, list_issue_statuses, list_documents, save_document; load their schemas first), never gh issue. gh is only for PR and branch state.
-
-$(gh_prompt_prs)
-
-Here is what each dispatched task's own session reported when it finished, verbatim (one TASK_RESULT line per task attempted this run):
-${run_summary:-"(no tasks were attempted this run)"}"
-
-  if [[ -n "$skipped_summary" ]]; then
-    p="$p
-
-Tasks NOT attempted this run (filtered out by --limit) -- leave these issues exactly as-is, they are neither done nor blocked, just out of scope this run:
-$skipped_summary"
-  fi
-
-  p="$p
-
-Treat the TASK_RESULT lines above as a starting point, not ground truth -- a task session can misreport, so confirm each PR/branch's actual state with git and the PR commands above before changing any issue. Then, per attempted task:
-- PR merged: save_issue to move it to the Done status${st_done:+ (\"$st_done\")}, add the $overnight_label label (see Counters below) and drop any status labels ($blocked, $needs_human) that no longer apply, plus save_comment linking the PR. Labels set through save_issue replace the whole list, so read the issue's current labels first and resend the ones you keep. Wrap task ids in backticks in comments you write.
-- PR open, not merged: save_issue to move it to the review status (skip when none is configured or it is already there); no label change unless it reported needs-human.
-- Reported done with pr=none (a Verify task that found the work already exists): move it to the Done status with the note as the comment.
-- Reported blocked (no PR): add the $blocked label and save_comment the reason from the note.
-- Reported needs-human: add the $needs_human label and save_comment the exact steps (from the task PR description), then leave it open.
-Never move an issue to Done unless its PR merged (or it is the pr=none case above). $status_rules$status_restore Before adding $blocked or $needs_human, create it with create_issue_label if list_issue_labels shows the team lacks it.
-
-Also sweep every other open issue labeled $agent_ready, $verify or $research (this includes any also labeled $needs_human), not just ones reported this run: an earlier run's task PR may have merged since, and nothing else moves the issue. Task branches are named overnight/<date>/r<R>-<PP>-i<id>-<slug> (older ones -t<id>-), so list every PR once (the \"Every PR\" command above) and match -i<id>- or -t<id>- case-insensitively in head. If that PR merged, move the issue to the Done status with a PR-link comment, add the $overnight_label label and remove any status labels. If it is still open, move it to the review status if it is not there yet. With no PR, leave the issue alone.
-
-Also flag, never silently resolve, any open issue carrying contradictory labels (e.g. $blocked together with $needs_human, or more than one section label): save_comment describing the conflict and mention it in your final message, but change no labels.
-
-Counters: whenever you move an issue to Done (or, with no Done status configured, close it out by this rule) because its overnight/* task PR merged (the per-task PR-merged case and the sweep above, not the pr=none case), also add the $overnight_label label in the same save_issue call (create it with create_issue_label if list_issue_labels shows the team lacks it). stats.sh counts completions from that label, so do NOT touch docs/nightlight-meta.json or write any counter.
-
-Stack notes live in the tracker, one Linear document per stack titled \"stack-notes: <stack>\" (in the stack's Project, or on the team when it has none), not in a file. After all the Done moves above, run the stack-notes sweep, one deterministic script: bash $NL/lib/stack-notes.sh <target-repo-path> --remote ${notes_dir:-<notes-dir>}$keep_args (the target repo is the --add-dir), adding one more --keep <name> for every stack that still has an open issue labeled nl:stack:<name>. It deletes merged stack branches locally and on origin and prints \"finished <stack>\" for each finished stack. For each finished stack, retitle its document: find it with list_documents (query \"stack-notes: <stack>\"), then save_document with its id and title \"[done] stack-notes: <stack>\" (skip one already prefixed [done]; never resend its content). Do not re-implement or second-guess the sweep's checks; report what it prints in your final message.
-
-Abnormal run: a normal run commits nothing and opens NO PR; the tracker writes above and the branch deletions are the whole job. The one abnormal case is a \"removed-legacy <stack>\" line from the sweep, a docs/stack-notes/<stack>.md file left from before notes moved to the tracker, already staged with git rm. Only then create overnight/<YYYY-MM-DD>/r$run-housekeeping from main, commit the staged removals, and open a PR chore: session housekeeping <date> targeting main, listing the removed files in the body. Otherwise create no branch, no commit and no PR. Anything else odd (a failed tracker call, a flagged label conflict) goes in your final message and the issue comments, not a PR.
-
-Milestones (read only): each non-solo stack maps to a Linear project milestone named after the stack, set on its issues by /plan-tasks. Never create a Project or milestone, and never touch solo. Linear derives a milestone's completed or open status from its issues (save_milestone has no state), so there is nothing to close or reopen. For each stack the sweep reported finished or that was dispatched this run, look the milestone up with list_projects (includeMilestones, team $TS_LINEAR_TEAM_ID) and just note in your final message any stack whose milestone is missing or appears in more than one Project. Skip quietly if it is fine."
-
   printf '%s' "$p"
 }
 
@@ -1523,15 +1420,7 @@ $task_result"
     return 0
   fi
 
-  # Remote modes: snapshot every stack's tracker notes for the sweep (task
-  # sessions are done, so nothing changes under it).
-  local notes_dir=""
-  if [[ "$TASK_SOURCE" != local ]]; then
-    notes_dir="$NL_SCRATCH/notes"
-    mkdir -p "$notes_dir"
-    ts_stack_notes_export "$repo_path" "$notes_dir" || echo "warn: couldn't export tracker stack notes, the sweep will see none"
-  fi
-  local housekeeping_prompt; housekeeping_prompt="$(build_housekeeping_prompt "$run_summary" "$skipped_summary" "$run_num" "$ran_keep_args" "$notes_dir" "$merged_summary")"
+  local housekeeping_prompt; housekeeping_prompt="$(build_housekeeping_prompt "$run_summary" "$skipped_summary" "$run_num" "$ran_keep_args" "$merged_summary")"
   echo "--- dispatching housekeeping ---"
   local hk_base="$logdir/r$run_num-housekeeping"
   local errlog="$hk_base.stderr.log"
