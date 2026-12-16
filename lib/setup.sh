@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # First-run checks for the entry scripts, sourced after they cd into nightlight.
-# A fresh clone needs nothing set up by hand: a missing tool or gh login is
-# named with its fix, and a missing .env is created in the state dir from
-# .env.example after asking for PROJECT_REPOS_DIR (only with a terminal to ask on).
+# A fresh clone or plugin install needs nothing set up by hand: a missing tool
+# or gh login is named with its fix, and .env is optional.
 source "${BASH_SOURCE[0]%/*}/paths.sh"
 
 # nl_state: sets NL_STATE to the state dir. While that has no .env, points out
@@ -16,10 +15,12 @@ nl_state() {
   echo "notice: nightlight's state now lives in $NL_STATE. Move yours with: mv$(printf ' %q' "${old[@]}" "$NL_STATE/")" >&2
 }
 
-# nl_setup: checks tools and gh login, creates .env on first run, loads it, and
-# sets NL_STATE. Exits with what to do when something is missing. An .env still
-# in nightlight's folder stops it too: asking again would write a second .env
-# without the old one's settings, and hide the notice.
+# nl_setup: checks tools and gh login, loads the state dir's .env when there is
+# one, and sets NL_STATE. Exits with what to do when something is missing. An
+# .env still in nightlight's folder stops it too, until it's moved: running
+# without it would silently drop its settings and hide the notice. .env is
+# optional: every setting in it has a default, and repos come from the folder
+# a command runs in (lib/paths.sh nl_repos_root).
 nl_setup() {
   local missing=() t
   for t in git claude jq gh; do command -v "$t" >/dev/null || missing+=("$t"); done
@@ -31,34 +32,8 @@ nl_setup() {
   nl_state
   if [[ ! -f "$NL_STATE/.env" ]]; then
     [[ ! -f .env ]] || { echo "error: no .env in $NL_STATE yet. Run the command above, then try again." >&2; exit 1; }
-    nl_first_env
+    return 0
   fi
   set -a; source "$NL_STATE/.env"; set +a
-  [[ -n ${PROJECT_REPOS_DIR:-} ]] || { echo "error: set PROJECT_REPOS_DIR in $NL_STATE/.env to the folder holding your repos" >&2; exit 1; }
-  [[ -d $PROJECT_REPOS_DIR ]] || { echo "error: PROJECT_REPOS_DIR ($PROJECT_REPOS_DIR) isn't a folder. Fix it in $NL_STATE/.env" >&2; exit 1; }
-}
-
-# nl_first_env: asks for the repos folder (default: the one holding nightlight)
-# and writes .env. Without a terminal it says how to do it by hand instead.
-nl_first_env() {
-  local default dir
-  [[ -t 0 ]] || { echo "error: no .env yet. Copy $PWD/.env.example to $NL_STATE/.env and set PROJECT_REPOS_DIR, or run this from a terminal to be asked." >&2; exit 1; }
-  default="$(nl_abspath ..)"
-  echo "First run: creating $NL_STATE/.env"
-  read -rp "Folder holding your repos [$default]: " dir
-  dir="${dir:-$default}"
-  dir="$(nl_abspath "${dir/#\~/$HOME}")" || { echo "error: that isn't a folder" >&2; exit 1; }
-  nl_write_env "$dir"
-  echo "Saved PROJECT_REPOS_DIR=$dir. Optional settings (model, Linear key) are in .env too."
-}
-
-# nl_write_env <dir>: the state dir's .env from .env.example with
-# PROJECT_REPOS_DIR set to dir, replacing the template's line (commented or not)
-# or appending one.
-nl_write_env() {
-  awk -v line="PROJECT_REPOS_DIR=$1" '
-    !done && /^#?[[:space:]]*PROJECT_REPOS_DIR=/ { print line; done = 1; next }
-    { print }
-    END { if (!done) print line }
-  ' .env.example > "$NL_STATE/.env"
+  [[ -z ${PROJECT_REPOS_DIR:-} || -d $PROJECT_REPOS_DIR ]] || { echo "error: PROJECT_REPOS_DIR ($PROJECT_REPOS_DIR) isn't a folder. Fix it in $NL_STATE/.env" >&2; exit 1; }
 }

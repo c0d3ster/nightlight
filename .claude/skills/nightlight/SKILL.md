@@ -32,7 +32,7 @@ hooks:
 
 Args, in any order and all optional: `/nightlight:nightlight [repo...] [stack] [discover|plan|execute|overnight] [--deep]`.
 
-- **Repos:** each name is a sibling checkout's folder name or a path, and narrows the run to those repos. With none named, the repo set is, in order: the attached --add-dirs (each git checkout is one repo; a folder whose subdirectories are git checkouts, `PROJECT_REPOS_DIR`, means every one of them); else the current working directory's repo when it is a git checkout other than `<nl>`; else every git checkout beside `<nl>`. Resolve each repo to an absolute path.
+- **Repos:** each name is a sibling checkout's folder name or a path, and narrows the run to those repos. With none named, the repo set is, in order: the attached --add-dirs (each git checkout is one repo; a folder whose immediate subdirectories are git checkouts means every one of them); else the current working directory's repo when it is a git checkout other than `<nl>`; else every git checkout beside `<nl>`. Resolve each repo to an absolute path.
 - **Stack:** a word that is not a step or a repo, given with exactly one repo, is a stack name in that repo (`/nightlight:nightlight c0d3ster lead-map`). It replaces Step 2 with the Stack readiness step below. A word that is none of these: say so and ask, never guess.
 - **Step:** quick-starts the flow at that point and skips the Step 2 question: `discover` → Step 3a, `plan` → Step 3b, `execute` or `overnight` → Step 4. Only `execute`/`overnight` (or picking Execute in Step 2) goes to ranking without the execute question; every other path asks first. Step 1 (fresh repos) still runs first, for the repos in scope only.
 - `--deep` is passed to discover.
@@ -48,7 +48,7 @@ A repo is fresh when it has no `docs/nightlight-meta.json`: it has never been pl
 
 ## Step 2: choose the entry point
 
-Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call (or `bash <nl>/overnight.sh --dry-run` once when the set is every repo under `PROJECT_REPOS_DIR`). Step 3b reuses this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line as that repo's unplanned count (`skip:` lines say why a repo or task is out). Show it as a short table: repo, ready, unplanned.
+Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call. Step 3b reuses this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line as that repo's unplanned count (`skip:` lines say why a repo or task is out). Show it as a short table: repo, ready, unplanned.
 
 Then ask (skipped when the args named a step):
 

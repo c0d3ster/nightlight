@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # usage: pnpm overnight [repo] [flags]
 #   with repo: run that one repo
-#   without:   run every repo under PROJECT_REPOS_DIR that has open TASKS.md work
+#   without:   run every repo with open work under the folder you run it from
+#              (lib/paths.sh nl_repos_root: else PROJECT_REPOS_DIR)
 #
 # Dispatches one fresh `claude -p` subprocess per open TASKS.md task (plus one
 # more for end-of-run housekeeping), instead of one continuous session across
@@ -1457,10 +1458,12 @@ if [[ -n "$REPO" ]]; then
   run_repo "$TARGET"
 else
   [[ -z "$STOP_AFTER$STACK$ONLY$EXTRA_INSTRUCTIONS$OVERRIDE_PROMPT" ]] || { echo "these run flags require a single target repo (--limit and --dry-run are the exceptions, they apply per repo)"; exit 1; }
+  ROOT="$(nl_repos_root)" && REPOS="$(nl_find_repos "$ROOT")" || exit 1
+  [[ -n "$REPOS" ]] || { echo "no git repos under $ROOT"; exit 0; }
   repo_failures=0
-  for d in "$PROJECT_REPOS_DIR"/*/; do
-    run_repo "${d%/}" || repo_failures=$((repo_failures+1))
-  done
+  while IFS= read -r d; do
+    run_repo "$d" </dev/null || repo_failures=$((repo_failures+1))
+  done <<< "$REPOS"
   [[ $repo_failures -eq 0 ]] || echo "warn: $repo_failures repo(s) failed this run"
   (exit $(( repo_failures > 0 )))
 fi; exit $?
