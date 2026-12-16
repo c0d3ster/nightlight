@@ -3,6 +3,7 @@
 # Modules load from this file's own directory, so any cwd works.
 NL_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$NL_LIB/paths.sh"
+source "$NL_LIB/linear-key.sh"
 source "$NL_LIB/env.sh"
 source "$NL_LIB/github.sh"
 
@@ -61,7 +62,7 @@ load_task_source() {
       TS_LINEAR_STATUSES_JSON="$(jq -c '.linear.statuses // {}' <<< "$json")"
       [[ -n "$TS_LINEAR_TEAM_ID" ]] || { echo "error: taskSource is \"linear\" but linear.teamId is missing in $meta"; return 1; }
       local state; state="$(nl_state_dir)" || return 1
-      LINEAR_API_KEY="$(env_get LINEAR_API_KEY "$repo_path" "$state")" || { echo "error: LINEAR_API_KEY not found in the env files of $repo_path or $state"; return 1; }
+      LINEAR_API_KEY="$(env_get LINEAR_API_KEY "$repo_path" "$state")" || { nl_linear_key_help "$repo_path" "$state"; return 1; }
       export LINEAR_API_KEY
       ;;
     *) echo "error: unknown taskSource \"$TASK_SOURCE\" in $meta (expected local, github, or linear)"; return 1 ;;

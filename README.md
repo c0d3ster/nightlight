@@ -336,8 +336,9 @@ In the target repo's `docs/nightlight-meta.json`:
 Setup:
 
 1. `gh auth login`, still needed for PRs.
-2. `LINEAR_API_KEY=...` in an env file. The target repo's env files are checked before the [state dir](#state-dir)'s, gitignored files first, in the order `.env.local`, `.env.*.local`, `.env.*`, `.env`. Templates are skipped, and a warning prints if the file is in a git repo but not gitignored.
-3. `claude mcp add --scope user --transport http linear https://mcp.linear.app/mcp`, then sign in with `/mcp`.
+2. **Create a Linear API key.** In Linear, go to Settings > Account > Security & Access ([direct link](https://linear.app/settings/account/security)), and under Personal API keys create one with read and write access. You can limit it to the repo's team.
+3. **Save the key.** Add `LINEAR_API_KEY=lin_api_...` to the [state dir](#state-dir)'s `.env` to use it for every repo, or to a gitignored `.env.local` in the repo for that repo only. The repo's env files are checked first, gitignored ones before the rest, in the order `.env.local`, `.env.*.local`, `.env.*`, `.env`. Templates are skipped, and a warning prints if the file is in a git repo but not gitignored. `bash lib/linear-key.sh <repo>` checks it's found without printing it, and `/nightlight:migrate-tasks --to linear` runs that check first.
+4. `claude mcp add --scope user --transport http linear https://mcp.linear.app/mcp`, then sign in with `/mcp`.
 
 ### Migrating
 

@@ -96,6 +96,21 @@ test_linear_key_from_the_state_dir() {
   load_task_source "$TMP/app" 2>"$TMP/e"; eq "$LINEAR_API_KEY" repo "the target repo wins"
   has "$(cat "$TMP/e")" "not gitignored" "still warns in a git repo"
 }
+test_linear_key_check() {
+  local out; mkdir -p "$TMP/app" "$TMP/state"
+  out="$(bash "$NL/lib/linear-key.sh" "$TMP/app")" && fail "no key fails"
+  has "$out" "linear.app/settings/account/security" "says where to create one"
+  has "$out" "$(nl_abspath "$TMP/state")/.env" "and where to put it"
+  has "$(load_task_source_linear_missing)" "Security & Access" "load_task_source prints the same help"
+  echo 'LINEAR_API_KEY=lin_api_secret' > "$TMP/state/.env"
+  out="$(bash "$NL/lib/linear-key.sh" "$TMP/app" 2>&1)" || fail "a key in the state dir passes"
+  eq "$out" "LINEAR_API_KEY found"
+  lacks "$out" "lin_api_secret" "never prints the key"
+}
+load_task_source_linear_missing() {
+  mkdir -p "$TMP/meta/docs"; echo '{"taskSource": "linear", "linear": {"teamId": "ENG"}}' > "$TMP/meta/docs/nightlight-meta.json"
+  (unset LINEAR_API_KEY; load_task_source "$TMP/meta")
+}
 
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
 done_testing
