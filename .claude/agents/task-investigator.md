@@ -1,6 +1,6 @@
 ---
 name: task-investigator
-description: Read-only investigation of ONE TASKS.md item for /plan-tasks. Reports section, sub-task breakdown, missing prerequisites, and touch-points. Report only, never implements. Dispatched in parallel, one per item.
+description: Read-only investigation of ONE TASKS.md item for /nightlight:plan-tasks. Reports section, sub-task breakdown, missing prerequisites, and touch-points. Report only, never implements. Dispatched in parallel, one per item.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

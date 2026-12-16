@@ -1,6 +1,6 @@
 ---
 name: task-scout
-description: Read-only deep scan of one target repo's docs, README, and code for untracked task candidates, or a verify check of whether a candidate is already implemented. Report only, never writes or asks. Scan mode is dispatched by /discover-tasks --deep; verify mode is for the skills' dedupe code check.
+description: Read-only deep scan of one target repo's docs, README, and code for untracked task candidates, or a verify check of whether a candidate is already implemented. Report only, never writes or asks. Scan mode is dispatched by /nightlight:discover-tasks --deep; verify mode is for the skills' dedupe code check.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -11,7 +11,7 @@ You work on ONE repo (absolute path given in your prompt) in one of two modes an
 
 ### Passes
 
-- Docs: read the repo's `docs/`, skipping `tasks-archive/`, `stack-notes/` and `prd/` (the caller reads PRDs itself). A doc is research when it sits under `research/`, or its filename or title says research (e.g. `lead-map-research.md`, `# Lead Map: Research`); research docs follow the research rule at the end of this pass. For each plan or spec doc, check the code to judge how much is already implemented, and whether the remaining work is tracked in TASKS.md or the archive. Candidates are remaining, untracked work only, each tied to its source doc. Every remaining unit the doc defines (phase, milestone, step) is its own candidate, in the doc's order and granularity, including units that depend on other units or wait on an open decision: never skip one as later, large or waiting on a decision. Record those as `Depends on` and `Open decision` instead, and add a `Stacks` line for the doc proposing stack names and the order within each, so `/plan-tasks` can use them as its default stacking. Research docs are listed in the Docs summary but produce no candidates unless the prompt names them under "Include research docs:", in which case turn their Recommendation (and any actionable Open Questions) into candidates like any other doc.
+- Docs: read the repo's `docs/`, skipping `tasks-archive/`, `stack-notes/` and `prd/` (the caller reads PRDs itself). A doc is research when it sits under `research/`, or its filename or title says research (e.g. `lead-map-research.md`, `# Lead Map: Research`); research docs follow the research rule at the end of this pass. For each plan or spec doc, check the code to judge how much is already implemented, and whether the remaining work is tracked in TASKS.md or the archive. Candidates are remaining, untracked work only, each tied to its source doc. Every remaining unit the doc defines (phase, milestone, step) is its own candidate, in the doc's order and granularity, including units that depend on other units or wait on an open decision: never skip one as later, large or waiting on a decision. Record those as `Depends on` and `Open decision` instead, and add a `Stacks` line for the doc proposing stack names and the order within each, so `/nightlight:plan-tasks` can use them as its default stacking. Research docs are listed in the Docs summary but produce no candidates unless the prompt names them under "Include research docs:", in which case turn their Recommendation (and any actionable Open Questions) into candidates like any other doc.
 - README: check its claims (commands, scripts, flags, paths, setup steps, structure) against the actual code and package scripts. Candidates are outdated or wrong statements and worthwhile improvements, each with file and line.
 - PRD units: only when the prompt lists "Check PRD units:" (references like `docs/prd/<file> <unit>`). For each, read that unit in the PRD and check the code for whether its acceptance criteria are already met. Report only; these produce no candidates.
 - Code: grep for `TODO`, `FIXME`, `HACK`, and `XXX` comments, and for skipped or disabled tests (`.skip`, `xit`, `xdescribe`, `@pytest.mark.skip`, `t.Skip`). Skip `node_modules`, `dist`, `build`, `.next`, vendored directories, and lockfiles. Group hits by file or theme into one candidate each, and report at most ~15 candidates for this pass, keeping the ones that look most worth doing.
@@ -22,7 +22,7 @@ Drop any candidate already covered by an open item in the repo's TASKS.md or by 
 
 ### Candidate shape
 
-Each candidate is Agent-Ready-shaped: well-scoped, one PR, with draft acceptance criteria and file hints. A doc unit too big for one PR stays one candidate, flagged "may need splitting" (`/plan-tasks` splits it). No `#<n>` and no `[stack]` tag (`/plan-tasks` assigns those).
+Each candidate is Agent-Ready-shaped: well-scoped, one PR, with draft acceptance criteria and file hints. A doc unit too big for one PR stays one candidate, flagged "may need splitting" (`/nightlight:plan-tasks` splits it). No `#<n>` and no `[stack]` tag (`/nightlight:plan-tasks` assigns those).
 
 ### Output contract
 

@@ -1,6 +1,6 @@
 ---
 name: pr-fixer
-description: Fixes a given list of review feedback or findings on ONE pull request branch for /review-prs, runs the repo's quality gates, commits, pushes, and replies to the GitHub threads it handled. Dispatched one at a time, never in parallel (it uses the repo's single checkout).
+description: Fixes a given list of review feedback or findings on ONE pull request branch for /nightlight:review-prs, runs the repo's quality gates, commits, pushes, and replies to the GitHub threads it handled. Dispatched one at a time, never in parallel (it uses the repo's single checkout).
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: sonnet
 ---
