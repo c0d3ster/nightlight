@@ -84,10 +84,10 @@ Then always ask the execute question, whichever step led here: execute **the wor
 
 ## Step 4: execute
 
-Run `/nightlight:overnight` with the repo set in scope. Pass `only <repo>:<id>,...` with the ids Step 3b recorded when I chose the work just planned, or the stack's runnable prefix from Stack readiness (one repo, stack order). With "highest priority", pass no `only`. It ranks, gets my approval, and launches; every approval in it still applies.
+Run `/nightlight:overnight` with the repo set in scope. Pass `only <repo>:<id>,...` with the ids Step 3b recorded when I chose the work just planned, or the stack's runnable prefix from Stack readiness (one repo, stack order). With "highest priority", pass no `only`. It ranks, gets my approval, and launches the run outside this session (detached on Linux and macOS, in its own window on Windows); every approval in it still applies. Relay what it reports: the log path and how to stop the run, or a refused start.
 
 ## Step 5: summary
 
-End with a summary: repos migrated, items discovered, tasks planned (ids), and the run order and command `/nightlight:overnight` launched (or that I stopped before running).
+End with a summary: repos migrated, items discovered, tasks planned (ids), and the run order and command `/nightlight:overnight` launched, with its log path and stop command (or that I stopped before running, or the start was refused).
 
 Do not implement any code in this session; overnight's own task sessions do that.
