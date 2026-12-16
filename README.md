@@ -21,7 +21,7 @@ One command takes a repo from never having used nightlight to an overnight run:
 ./nightlight.sh some-repo   # or: pnpm nightlight some-repo
 ```
 
-It opens a session running [`/nightlight:nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under the folder you run it from (see [Repo argument](#commands)).
+It opens a session running [`/nightlight:nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then starts the overnight run detached from the session (in a terminal window on Windows). Nothing is written until you approve it. With no repo it covers every repo under the folder you run it from (see [Repo argument](#commands)).
 
 **First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
 
