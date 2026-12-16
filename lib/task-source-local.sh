@@ -92,9 +92,9 @@ ts_find_related() {
     [[ -f "$f" ]] && archives+=("$f")
   done
   [[ -f "$repo_path/TASKS.md" ]] && grep -Fin -- "$query" "$repo_path/TASKS.md" \
-    | sed -E 's/^([0-9]+):(.*)$/open\tTASKS.md:\1\t\2/'
+    | sed -E $'s/^([0-9]+):(.*)$/open\tTASKS.md:\\1\t\\2/'
   [[ ${#archives[@]} -gt 0 ]] && grep -Fin -- "$query" "${archives[@]}" \
-    | sed -E 's#^.*/([^/]+\.md):([0-9]+):(.*)$#archived\tdocs/tasks-archive/\1:\2\t\3#'
+    | sed -E $'s#^.*/([^/]+\\.md):([0-9]+):(.*)$#archived\tdocs/tasks-archive/\\1:\\2\t\\3#'
   return 0
 }
 

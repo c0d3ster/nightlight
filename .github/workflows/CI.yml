@@ -10,10 +10,22 @@ permissions:
 
 jobs:
   test:
-    name: Run tests
-    runs-on: ubuntu-latest
+    name: Run tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # What people have without Homebrew: bash 3.2 and BSD sed, awk and date.
+      - name: Use the bash macOS ships
+        if: runner.os == 'macOS'
+        run: |
+          mkdir "$RUNNER_TEMP/bin" && ln -s /bin/bash "$RUNNER_TEMP/bin/bash"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Show versions
+        run: bash --version | head -n1; jq --version; git --version
       - name: Check script syntax
         run: for f in *.sh lib/*.sh test/*.sh test/bin/gh; do bash -n "$f" || exit 1; done
       - name: Run tests

@@ -119,7 +119,7 @@ repo_path_needles() {
   elif [[ "$p" =~ ^/([a-zA-Z])/(.*)$ ]]; then
     drive="${BASH_REMATCH[1]}"
     rest="${BASH_REMATCH[2]}"
-    printf '%s\n' "${drive^^}:/${rest}"
+    printf '%s\n' "$(tr a-z A-Z <<< "$drive"):/${rest}"
   fi
 }
 
@@ -384,10 +384,9 @@ find_orphan_branches() {
   local re="^overnight/[0-9]{4}-[0-9]{2}-[0-9]{2}/r[0-9]+-[0-9]+-$(task_branch_token)$num-"
   local b pr
   while IFS= read -r b; do
-    [[ "${b,,}" =~ ${re,,} ]] || continue
     pr="$(gh_branch_pr "$GH_REPO_SLUG" "$b" 2>/dev/null)" || continue
     [[ "$pr" == null ]] && echo "$b"
-  done < <(nl_git -C "$repo_path" for-each-ref --format='%(refname:short)' refs/heads/overnight refs/remotes/origin/overnight | sed 's#^origin/##' | sort -u)
+  done < <(nl_git -C "$repo_path" for-each-ref --format='%(refname:short)' refs/heads/overnight refs/remotes/origin/overnight | sed 's#^origin/##' | sort -u | grep -iE "$re")
 }
 
 # GitHub and Linear modes: an issue stays open until its task PR merges, so a
@@ -475,18 +474,20 @@ discard_orphan_branches() {
 # that new work on a dead-end branch with no PR path into main, invisible
 # from main once squash-merged. So before trusting that fallback, check
 # whether it already has a merged PR; if so, re-root on the default branch
-# instead. branch_map entries are same-run only and can't have merged yet
+# instead. branch_map ("<stack><tab><branch>" lines, the last one wins) entries
+# are same-run only and can't have merged yet
 # (nothing merges mid-run), so they're trusted without the check.
 resolve_base_branch() {
   local repo_path="$1" stack="$2" default_branch="$3"
-  local -n branch_map="$4"
+  local branch_map="$4" same_run
 
   if [[ "$stack" == "solo" ]]; then
     echo "$default_branch"
     return 0
   fi
-  if [[ -n "${branch_map[$stack]:-}" ]]; then
-    echo "${branch_map[$stack]}"
+  same_run="$(awk -F'\t' -v s="$stack" '$1 == s { b = $2 } END { print b }' <<< "$branch_map")"
+  if [[ -n "$same_run" ]]; then
+    echo "$same_run"
     return 0
   fi
 
@@ -1067,34 +1068,36 @@ out_of_scope() {
 # comes before an open earlier task of its stack that has no PR yet: it would
 # build without that task's work.
 only_order() {
-  local -a recs=("$@") want=() out=()
-  local -A rec_of=() idx_of=() pos_of=()
-  local i id rid stack rstack
+  local -a recs=("$@") ids=() stacks=() pos=() want=() out=()
+  local i j id stack
   for i in "${!recs[@]}"; do
-    IFS=$'\t' read -r rid _ <<< "${recs[i]}"
-    rec_of[${rid^^}]="${recs[i]}"; idx_of[${rid^^}]=$i
+    IFS=$'\t' read -r id stack _ <<< "${recs[i]}"
+    ids[i]="$id"; stacks[i]="$stack"; pos[i]=""
   done
   IFS=', ' read -r -a want <<< "${ONLY//#/}"
-  for id in "${want[@]}"; do
-    id="${id^^}"
-    [[ -n "$id" && -z "${pos_of[$id]:-}" ]] || continue
-    [[ -n "${rec_of[$id]:-}" ]] || { echo "warn: --only: $id is not an open task here, skipping it" >&2; continue; }
-    pos_of[$id]=${#out[@]}; out+=("${rec_of[$id]}")
+  # out holds indexes into recs; pos is each task's place in out, if listed.
+  shopt -s nocasematch
+  for id in ${want[@]+"${want[@]}"}; do
+    [[ -n "$id" ]] || continue
+    for i in "${!ids[@]}"; do
+      [[ "${ids[i]}" == "$id" ]] || continue
+      [[ -n "${pos[i]}" ]] || { pos[i]=${#out[@]}; out+=("$i"); }
+      continue 2
+    done
+    echo "warn: --only: $id is not an open task here, skipping it" >&2
   done
-  for i in "${!out[@]}"; do
-    IFS=$'\t' read -r id stack _ <<< "${out[i]}"; id="${id^^}"
-    [[ "$stack" != solo ]] || continue
-    local j
-    for ((j = 0; j < ${idx_of[$id]}; j++)); do
-      IFS=$'\t' read -r rid rstack _ <<< "${recs[j]}"; rid="${rid^^}"
-      [[ "$rstack" == "$stack" ]] || continue
-      [[ -n "${pos_of[$rid]:-}" && ${pos_of[$rid]} -lt $i ]] && continue
-      [[ -z "${pos_of[$rid]:-}" ]] && pr_checks_on && [[ -n "$(find_task_pr "" "$rid" 2>/dev/null)" ]] && continue
-      echo "error: --only: $id is in stack '$stack' after open task $rid; list $rid before it" >&2
+  shopt -u nocasematch
+  for i in ${out[@]+"${out[@]}"}; do
+    [[ "${stacks[i]}" != solo ]] || continue
+    for ((j = 0; j < i; j++)); do
+      [[ "${stacks[j]}" == "${stacks[i]}" ]] || continue
+      [[ -n "${pos[j]}" ]] && (( pos[j] < pos[i] )) && continue
+      [[ -z "${pos[j]}" ]] && pr_checks_on && [[ -n "$(find_task_pr "" "${ids[j]}" 2>/dev/null)" ]] && continue
+      echo "error: --only: ${ids[i]} is in stack '${stacks[i]}' after open task ${ids[j]}; list ${ids[j]} before it" >&2
       return 1
     done
   done
-  [[ ${#out[@]} -eq 0 ]] || printf '%s\n' "${out[@]}"
+  for i in ${out[@]+"${out[@]}"}; do printf '%s\n' "${recs[i]}"; done
 }
 
 # --dry-run: prints what run_repo would dispatch for repo $1 (named $2), one
@@ -1111,7 +1114,7 @@ dry_run_repo() {
   load_task_prs || [[ "$TASK_SOURCE" != local ]] || echo "warn: $name: can't list PRs, skipping the PR checks for local tasks" >&2
   if [[ -n "$ONLY" && ${#recs[@]} -gt 0 ]]; then
     local kept; kept="$(only_order "${recs[@]}")" || { rm -rf "$blockdir"; return 1; }
-    recs=(); [[ -z "$kept" ]] || mapfile -t recs <<< "$kept"
+    recs=(); while IFS= read -r rec; do [[ -z "$rec" ]] || recs+=("$rec"); done <<< "$kept"
   fi
   for rec in "${recs[@]}"; do
     IFS=$'\t' read -r num stack blockfile <<< "$rec"
@@ -1240,8 +1243,8 @@ run_repo() {
   local merged_summary; merged_summary="$(merged_open_tasks "${task_records[@]}")"
 
   if [[ -n "$ONLY" ]]; then
-    local kept; kept="$(only_order "${task_records[@]}")" || { rm -rf "$blockdir"; end_repo; return 1; }
-    task_records=(); [[ -z "$kept" ]] || mapfile -t task_records <<< "$kept"
+    local kept rec; kept="$(only_order "${task_records[@]}")" || { rm -rf "$blockdir"; end_repo; return 1; }
+    task_records=(); while IFS= read -r rec; do [[ -z "$rec" ]] || task_records+=("$rec"); done <<< "$kept"
     [[ ${#task_records[@]} -gt 0 ]] || { echo "skip: $name (none of the --only tasks are open)"; rm -rf "$blockdir"; end_repo; return 0; }
   fi
 
@@ -1251,7 +1254,7 @@ run_repo() {
     queue_linear_tasks "$LINEAR_LEDGER" "$repo_path" "${task_records[@]}"
   fi
 
-  local -A stack_branch=()
+  local stack_branch="" # "<stack><tab><branch>" lines
   local attempted=0 pr_skipped=0 consecutive_failures=0 aborted=0
   local run_summary="" skipped_summary="" ran_keep_args=""
   local session_calls=0 session_cost=0 session_duration=0 session_turns=0 session_cache_read=0 session_cache_creation=0 session_input=0 session_output=0
@@ -1318,7 +1321,7 @@ run_repo() {
     fi
 
     local -a orphans=()
-    mapfile -t orphans < <(find_orphan_branches "$repo_path" "$num")
+    local b; while IFS= read -r b; do orphans+=("$b"); done < <(find_orphan_branches "$repo_path" "$num")
     local retried=""
     if [[ ${#orphans[@]} -gt 0 ]]; then
       retried="$(discard_orphan_branches "$repo_path" "$branch" "${orphans[@]}")"
@@ -1333,7 +1336,7 @@ run_repo() {
 - #$num: not attempted, couldn't read stack '$stack' notes from the tracker"
       continue
     fi
-    local base_branch; base_branch="$(resolve_base_branch "$repo_path" "$stack" "$branch" stack_branch "$STACK_NOTES_ALL")"
+    local base_branch; base_branch="$(resolve_base_branch "$repo_path" "$stack" "$branch" "$stack_branch" "$STACK_NOTES_ALL")"
     # The previous task leaves the repo on its own branch; the prompt says the
     # base is "currently checked out", so make that true.
     if ! git -C "$repo_path" checkout --quiet "$base_branch"; then
@@ -1411,7 +1414,7 @@ $task_result"
     reported_branch="$(sed -n "s/^TASK_RESULT: [^ ]* status=[^ ]* branch=\\([^ ]*\\).*/\\1/p" <<< "$task_result")"
     if [[ -n "$reported_branch" && "$reported_branch" != "none" && "$reported_branch" != "unknown" ]]; then
       if nl_git -C "$repo_path" show-ref --verify --quiet "refs/heads/$reported_branch"; then
-        stack_branch["$stack"]="$reported_branch"
+        stack_branch+="$stack"$'\t'"$reported_branch"$'\n'
       else
         echo "warn: task #$num reported branch '$reported_branch', which doesn't exist locally -- stack '$stack' keeps its previous base"
       fi
