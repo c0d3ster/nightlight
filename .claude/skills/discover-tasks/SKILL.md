@@ -34,17 +34,17 @@ Default sources are the known work: memory and PRDs (Phases 1 and 2, always run)
 
 ## Multi-repo mode
 
-Determine this from the attached directory's structure, never by assumption: does it have a `.git` at its own root?
+Determine this from the attached directories, never by assumption:
 
-- Yes: it's a single target repo. Phases 1–4 below apply directly, exactly as written — this is today's behavior, unchanged.
-- No, but its immediate subdirectories do: the attached directory is `PROJECT_REPOS_DIR` itself, and the repo set is those subdirectories. Run this flow instead of a single Phases 1–4 pass:
-  1. Announce: "Found N repo(s) under `<dir>`."
+- One attached directory with a `.git` at its own root: it's a single target repo. Phases 1–4 below apply directly, exactly as written.
+- Several attached directories that are git checkouts (what `discover.sh` attaches with no repo named), or one attached folder without a `.git` whose immediate subdirectories are checkouts: the repo set is those checkouts. Run this flow instead of a single Phases 1–4 pass:
+  1. Announce: "Found N repo(s)." and list their folder names.
   2. Dispatch one `general-purpose` agent per repo for Phases 1 and 2 (memory and PRDs, including the Dedupe lookups), and, with `--deep`, one `nightlight:task-scout` agent per repo for Phase 2b (subagents generally cannot spawn subagents, so dispatch `nightlight:task-scout` directly from here). All in a single message, foreground, batched in groups of ~8 if there are more than that, each told its one repo's absolute path and `<nl>`. Each reports candidates only, in the candidate shape below — report only, never ask, never write.
   3. Once every dispatch returns, go through repos in the order they were listed. For each one: run Phase 2b's doc choice (with `--deep`) and Phase 2c (present its candidates and get my approval), then immediately Phase 3 (write) and Phase 4 (finalize) for that repo, before moving to the next.
 
 ## Task source mode
 
-Per repo (in multi-repo mode, each subdirectory), read `taskSource` from its `docs/nightlight-meta.json` (missing file or field = `local`). Run `source <nl>/lib/task-source.sh && load_task_source <repo>` (it sets `TASK_SOURCE` and loads the `ts_*` functions); a load error means skip that repo and say why.
+Per repo (in multi-repo mode, each one in the set), read `taskSource` from its `docs/nightlight-meta.json` (missing file or field = `local`). Run `source <nl>/lib/task-source.sh && load_task_source <repo>` (it sets `TASK_SOURCE` and loads the `ts_*` functions); a load error means skip that repo and say why.
 
 - `local`: Phases 1-4 apply exactly as written.
 - `github` (remote): never edit TASKS.md, delete nothing from TASKS.md, and open no chore PR for this repo. Deltas:

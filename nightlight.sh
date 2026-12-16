@@ -5,7 +5,8 @@
 #   chains from there), ranks open tasks by priority across repos for your
 #   approval, then starts overnight.sh with that order (--only).
 #   repos:   only these (names under PROJECT_REPOS_DIR, or paths); none means
-#            every repo under PROJECT_REPOS_DIR
+#            every repo under the folder you run it from (lib/paths.sh
+#            nl_repos_root: else PROJECT_REPOS_DIR)
 #   stack:   with one repo, check that stack is ready (plans, blocks,
 #            decisions), then run just its runnable tasks
 #   step:    start at that step instead of being asked (overnight = execute)
@@ -32,8 +33,13 @@ for arg in "$@"; do
   esac
 done
 
-# No repo: the whole folder as one --add-dir (the skill enumerates it).
-[[ ${#DIRS[@]} -gt 0 ]] || DIRS=("$(nl_abspath "$PROJECT_REPOS_DIR")")
+# No repo: every repo found, one --add-dir each, never a parent folder (a deep
+# scan root could be all of ~/Documents).
+if [[ ${#DIRS[@]} -eq 0 ]]; then
+  ROOT="$(nl_repos_root)" && REPOS="$(nl_find_repos "$ROOT")" || exit 1
+  [[ -n "$REPOS" ]] || { echo "no git repos under $ROOT"; exit 1; }
+  mapfile -t DIRS <<< "$REPOS"
+fi
 ADD_DIRS=()
 for d in "${DIRS[@]}"; do ADD_DIRS+=(--add-dir "$d"); done
 MSYS_NO_PATHCONV=1 claude "/nightlight:nightlight$ARGS" --plugin-dir "$NL" --settings "$(nl_settings "${DIRS[@]}")" "${ADD_DIRS[@]}"

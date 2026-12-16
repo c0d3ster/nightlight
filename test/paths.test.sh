@@ -25,13 +25,37 @@ test_names_and_absolute_paths() {
   eq "$(nl_resolve_repo app)" "$(native "$TMP/repos/app")" "bare name under PROJECT_REPOS_DIR"
   eq "$(nl_resolve_repo here)" "$(native "$TMP/repos/here")" "PROJECT_REPOS_DIR wins for a bare name"
   eq "$(nl_resolve_repo "$TMP/repos/app")" "$(native "$TMP/repos/app")"
-  eq "$(nl_resolve_repo "$(basename "$NL")")" "$(native "$NL")" "nightlight's own name"
+  [[ ! -e "$NL/.git" ]] || eq "$(nl_resolve_repo "$(basename "$NL")")" "$(native "$NL")" "a clone's own name"
   PROJECT_REPOS_DIR="$TMP/none"; eq "$(nl_resolve_repo sub)" "$(native "$TMP/work/here/sub")" "bare name falls back to the caller's dir"
 }
 test_missing_repo_fails() {
   setup
   local err; err="$(nl_resolve_repo nope 2>&1)" && fail "should fail"
   has "$err" "can't find repo 'nope'"
+}
+# A plugin install folder is named for its version: that name isn't a repo.
+test_an_install_folders_name_isnt_a_repo() {
+  mkdir -p "$TMP/cache/1.0.0" "$TMP/work/1.0.0" && cp -r "$NL/lib" "$TMP/cache/1.0.0/"
+  eq "$(NL_CALLER_PWD="$TMP/work" PROJECT_REPOS_DIR="" bash -c "source '$TMP/cache/1.0.0/lib/paths.sh'; nl_resolve_repo 1.0.0")" "$(native "$TMP/work/1.0.0")"
+}
+# repos: <path>... as git checkouts under $TMP/r (a .git dir is enough).
+repos() { local p; for p; do mkdir -p "$TMP/r/$p/.git"; done; }
+test_find_repos_walks_down_and_stops_at_a_repo() {
+  repos a b/c b/d/e deep/1/2/3/4/f a/vendor/inner
+  mkdir -p "$TMP/r/.hidden/x/.git" "$TMP/r/n/node_modules/y/.git" "$TMP/r/plain"
+  ln -s "$TMP/r/a" "$TMP/r/link"
+  eq "$(nl_find_repos "$TMP/r")" "$(printf '%s\n' "$(native "$TMP/r")"/{a,b/c,b/d/e})" "depth 4, no repo inside a repo, no hidden, node_modules or links"
+  eq "$(NIGHTLIGHT_SCAN_DEPTH=6 nl_find_repos "$TMP/r" | grep -c deep)" 1 "NIGHTLIGHT_SCAN_DEPTH"
+  eq "$(nl_find_repos "$TMP/r/b/c")" "$(native "$TMP/r/b/c")" "a repo as the root is just that repo"
+  eq "$(nl_find_repos "$TMP/r/plain")" "" "no repos"
+}
+test_repos_root() {
+  mkdir -p "$TMP/docs" "$TMP/home" "$TMP/repos"
+  eq "$(NL_CALLER_PWD="$TMP/docs" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/docs")" "the caller's folder wins"
+  eq "$(NL_CALLER_PWD="$NL/lib" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/repos")" "from nightlight's folder: PROJECT_REPOS_DIR"
+  eq "$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/repos")" "from home: PROJECT_REPOS_DIR"
+  local err; err="$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="" nl_repos_root 2>&1)" && fail "home with nothing set fails"
+  has "$err" "no repo given"
 }
 test_scripts_use_the_helpers() {
   local f
@@ -40,6 +64,7 @@ test_scripts_use_the_helpers() {
     has "$(cat "$NL/$f")" 'source lib/paths.sh' "$f loads the helpers"
   done
   eq "$(grep -ln 'pwd -W' "$NL"/*.sh "$NL"/lib/*.sh | grep -v paths.sh)" "" "pwd -W only in lib/paths.sh"
+  eq "$(grep -ln '"\$PROJECT_REPOS_DIR"/\*/' "$NL"/*.sh)" "" "no script lists repos itself (nl_find_repos)"
 }
 
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done

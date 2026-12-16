@@ -21,9 +21,9 @@ One command takes a repo from never having used nightlight to an overnight run:
 ./nightlight.sh some-repo   # or: pnpm nightlight some-repo
 ```
 
-It opens a session running [`/nightlight:nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under `PROJECT_REPOS_DIR`.
+It opens a session running [`/nightlight:nightlight`](#skills), which sets the repo up for nightlight if it's new, finds and plans the work, ranks it with you, then opens a terminal window running the overnight run. Nothing is written until you approve it. With no repo it covers every repo under the folder you run it from (see [Repo argument](#commands)).
 
-**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run asks for the folder holding your repos and creates `.env` in the [state dir](#state-dir) for you, and names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
+**First time using nightlight?** Install the [Requirements](#requirements), log in to `claude` and run `gh auth login`, then clone nightlight somewhere permanent. The first run names anything still missing. Setup finds the target repo's test command (usually `test` in `package.json`) and asks you to confirm it. After that, every new repo is just the command above.
 
 ## Requirements
 
@@ -58,7 +58,7 @@ Neither one creates symlinks, so Windows doesn't need Developer Mode.
 The overnight runner and the other scripts run from a clone.
 
 1. Clone this repo somewhere permanent.
-2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login, asks for the folder holding your repos, and writes `.env` to the [state dir](#state-dir) from `.env.example`. You can also copy `.env.example` there as `.env` and set `PROJECT_REPOS_DIR` yourself.
+2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login. Nothing else is required. For optional settings, copy `.env.example` to the [state dir](#state-dir) as `.env`.
 3. Adjust `CLAUDE.md` and `.claude/settings.json` if the defaults don't fit.
 
 Scripts pull the latest nightlight before they start, but only in a clone.
@@ -69,7 +69,7 @@ Target repos aren't added through Claude Code's `additionalDirectories` setting,
 
 Every script keeps its state in `~/.config/nightlight` (`$XDG_CONFIG_HOME/nightlight` if that's set), or in `NIGHTLIGHT_STATE_DIR` if you set it in your shell. Nothing is written to nightlight's own folder.
 
-- `.env` holds `PROJECT_REPOS_DIR`, and optionally `NIGHTLIGHT_MODEL` and `LINEAR_API_KEY`. The scripts read it before `claude` starts. Deny rules only stop the agent from reading env files.
+- `.env` is optional. It holds `PROJECT_REPOS_DIR`, `NIGHTLIGHT_MODEL` and `LINEAR_API_KEY`, all optional. The scripts read it before `claude` starts. Deny rules only stop the agent from reading env files.
 - `logs/` holds run logs, the per-repo lock and the Linear status ledger.
 - `stats/` holds cost and time totals.
 
@@ -101,7 +101,8 @@ Every script has a `pnpm` alias that takes the same args.
 | `./stats.sh [repo]`                        | `pnpm stats`          | cost, time and task totals                                                                                 |
 | `bash test/run.sh`                         | `pnpm test`           | the test suite (bash, a `gh` stub, no network; CI runs it on every PR)                                     |
 
-- **Repo argument:** a bare name resolves against `PROJECT_REPOS_DIR`. A path, including `.`, is read from where you run the script, so `<nightlight>/overnight.sh .` works from inside any repo. With no repo, `discover`, `plan`, `overnight` and `nightlight` cover every repo under `PROJECT_REPOS_DIR` with work to do.
+- **Repo argument:** a path, including `.`, is read from where you run the command, so `nightlight overnight .` works from inside any repo. A bare name resolves against `PROJECT_REPOS_DIR` when it's set, else the folder you're in.
+- **No repo:** `discover`, `plan`, `overnight` and `nightlight` cover every git repo at or under the folder you run them from that has work to do: run inside a repo for just that one, or from `~/Documents` for every repo below it. The search doesn't look inside a repo's own subfolders, skips hidden folders, `node_modules` and symlinks, and goes 4 levels deep (`NIGHTLIGHT_SCAN_DEPTH` changes that). From nightlight's own folder or your home folder, which don't say which repos you mean, they use `PROJECT_REPOS_DIR` instead, and stop with what to do when it isn't set.
 - **Latest rules:** `prd`, `discover`, `plan`, `overnight`, `nightlight`, `migrate` and `tidy` pull nightlight first.
 - **Interactive scripts:** `prd`, `discover`, `plan`, `nightlight`, `migrate` and `tidy` open a normal session with the skill already typed in, and write nothing until you approve.
 
