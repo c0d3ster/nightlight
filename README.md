@@ -37,7 +37,7 @@ To start, open Claude in any repo and run `/nightlight:nightlight`. It sets the 
 - **You merge, not the agent.** Sessions can't merge their own work or edit their permissions. Every task PR waits for you.
 - **Stacked PRs for dependent work.** Tasks that build on each other chain as a stack and pass context forward through stack notes. Independent tasks branch from `main`.
 - **Bounded cost.** Every task gets a fresh session with no shared memory, so a task costs only its own work.
-- **Runs on Windows, macOS and Linux.** Windows runs it in Git Bash, and macOS needs a newer Bash from Homebrew ([requirements](#requirements)).
+- **Runs on Windows, macOS and Linux.** On Windows it runs in Git Bash.
 - **Works in Claude Code on the web.** Every GitHub call is REST through `gh api`, so the skills run in cloud sessions, which block GraphQL. Cloud sessions have no `--add-dir`, so name the target repo or pick it when asked.
 - **Your tracker, no infrastructure.** Tasks come from a `TASKS.md`, GitHub issues or Linear. It's plain bash with no server, daemon or telemetry ([what it runs and sends](#what-nightlight-runs-and-sends)).
 
