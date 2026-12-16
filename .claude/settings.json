@@ -122,6 +122,10 @@
       "Bash(git -C * push *:refs/heads/master*)",
       "Bash(git -C * push * +master*)",
       "Bash(git -C * push *--no-verify*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push *--all*)",
+      "Bash(git -C * push *--mirror*)",
+      "Bash(git -C * push *--all*)",
       "Bash(git merge)",
       "Bash(git merge *)",
       "Bash(git -C * merge)",
@@ -159,6 +163,22 @@
       "mcp__linear__delete_diff_comment",
       "mcp__playwright__browser_run_code_unsafe",
       "mcp__playwright__browser_file_upload"
+    ]
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Primary use: unattended overnight coding sessions that turn queued tasks into pull requests a human reviews and merges.",
+      "Source control: github.com/c0d3ster and every repository under it. Sessions start in the nightlight checkout and work in a target repo attached with --add-dir; that repo and its origin remote are as trusted as the working repo."
+    ],
+    "hard_deny": [
+      "$defaults",
+      "Pushing to the default branch (main or master) in any form, including --mirror, --all, refspecs and force pushes: every change reaches main through a pull request a human merges.",
+      "Editing .claude/settings.json, .claude/settings.local.json, or any other file that grants permissions or registers hooks, in nightlight or a target repo."
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Pushing to a branch outside overnight/*, chore/tasks-discover-*, chore/tasks-plan-*, chore/tasks-migrate-* and docs/prd-*."
     ]
   }
 }

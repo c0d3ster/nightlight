@@ -847,7 +847,7 @@ Shell: the target repo is $repo_path. Write every path in commands exactly in th
       | claude \
       --add-dir "$repo_path" "$NL_SCRATCH" \
       --model "$NL_MODEL" \
-      --permission-mode acceptEdits \
+      --permission-mode auto \
       --settings "$(nl_settings "$repo_path")" \
       --output-format stream-json \
       --verbose \
