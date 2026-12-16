@@ -35,6 +35,17 @@ test_run_from_a_read_only_copy() {
   eq "$(snapshot "$copy")" "$before" "stats.sh writes nothing in the copy"
   chmod -R u+w "$copy"
 }
+test_stats_find_repos_from_the_callers_folder() {
+  local tasks='[.repos, .tasks.overnight, .tasks.repos_counted] | join(" ")'
+  eq "$(bash "$NL/stats.sh" | jq -r "$tasks" | tr -d '\r')" "0 0 0" "no stats yet"
+  mkdir -p "$TMP/state/stats" "$TMP/mine/app/.git" "$TMP/mine/app/docs" "$TMP/else"
+  echo '{"sessions": 1}' > "$TMP/state/stats/app.json"
+  echo '{"taskSource": "local", "tasksCompleted": 5}' > "$TMP/mine/app/docs/nightlight-meta.json"
+  local d; for d in "$TMP/mine" "$TMP/mine/app"; do
+    eq "$(cd "$d" && bash "$NL/stats.sh" | jq -r "$tasks" | tr -d '\r')" "1 5 1" "no PROJECT_REPOS_DIR, from $d"
+  done
+  eq "$(cd "$TMP/else" && PROJECT_REPOS_DIR="$TMP/mine" bash "$NL/stats.sh" app | jq -r .tasks.completed | tr -d '\r')" 5 "PROJECT_REPOS_DIR from elsewhere"
+}
 test_state_dir_location() {
   eq "$(nl_state_dir)" "$(nl_abspath "$TMP/state")" "NIGHTLIGHT_STATE_DIR, created on first use"
   eq "$(NIGHTLIGHT_STATE_DIR="" XDG_CONFIG_HOME="$TMP/xdg" nl_state_dir)" "$(nl_abspath "$TMP/xdg/nightlight")" "XDG_CONFIG_HOME"

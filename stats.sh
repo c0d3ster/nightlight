@@ -10,14 +10,24 @@ source lib/setup.sh && nl_state
 [[ -f "$NL_STATE/.env" ]] && { set -a; source "$NL_STATE/.env"; set +a; }
 source lib/task-source.sh
 
+# Where the repos are: the caller's folder, then PROJECT_REPOS_DIR.
+REPOS="$(root="$(nl_repos_root 2>/dev/null)" && nl_find_repos "$root" || true)"
+[[ -z "${PROJECT_REPOS_DIR:-}" ]] || REPOS+=$'\n'"$(nl_find_repos "$PROJECT_REPOS_DIR" || true)"
+
+# repo_path <repo-name>: the repo's folder, or nothing when it isn't in REPOS.
+repo_path() {
+  local p
+  while IFS= read -r p; do [[ "${p##*/}" != "$1" ]] || { printf '%s\n' "$p"; return 0; }; done <<< "$REPOS"
+}
+
 # task_counts <repo-name>: prints the repo's task counts as one JSON object, or
 # nothing when the repo dir or its tracker is unreachable (stats stay usable
 # offline). Remote sources ask the tracker, local reads the meta file:
 #   remote: {source, overnight, manual, blocked}   local: {source, completed, blocked}
 task_counts() {
   local name="$1" path
-  if [[ "$name" == "$(basename "$PWD")" ]]; then path="."; else path="${PROJECT_REPOS_DIR:-}/$name"; fi
-  [[ -d "$path" ]] || return 0
+  if [[ "$name" == "$(basename "$PWD")" ]]; then path="."; else path="$(repo_path "$name")"; fi
+  [[ -n "$path" && -d "$path" ]] || return 0
   (
     load_task_source "$path" >/dev/null 2>&1 || exit 0
     if [[ "$TASK_SOURCE" == local ]]; then
