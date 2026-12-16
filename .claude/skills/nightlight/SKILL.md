@@ -1,6 +1,6 @@
 ---
 name: nightlight
-description: The whole nightlight workflow in one session. Migrates repos that have never used nightlight, then asks whether to discover new work, plan existing work, or go straight to execution, and chains from there (discover → plan → execute, plan → execute). Ends by running /overnight, which ranks the ready tasks, gets your approval on the order, and starts overnight.sh. Use when you'd otherwise ask "what's the next highest priority work across my repos?".
+description: The whole nightlight workflow in one session. Migrates repos that have never used nightlight, then asks whether to discover new work, plan existing work, or go straight to execution, and chains from there (discover → plan → execute, plan → execute). Ends by running /nightlight:overnight, which ranks the ready tasks, gets your approval on the order, and starts overnight.sh. Use when you'd otherwise ask "what's the next highest priority work across my repos?".
 disable-model-invocation: true
 hooks:
   PreToolUse:
@@ -30,10 +30,10 @@ hooks:
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. Run scripts from `<nl>` by absolute path, never relative to the cwd.
 
-Args, in any order and all optional: `/nightlight [repo...] [stack] [discover|plan|execute|overnight] [--deep]`.
+Args, in any order and all optional: `/nightlight:nightlight [repo...] [stack] [discover|plan|execute|overnight] [--deep]`.
 
 - **Repos:** each name is a sibling checkout's folder name or a path, and narrows the run to those repos. With none named, the repo set is, in order: the attached --add-dirs (each git checkout is one repo; a folder whose subdirectories are git checkouts, `PROJECT_REPOS_DIR`, means every one of them); else the current working directory's repo when it is a git checkout other than `<nl>`; else every git checkout beside `<nl>`. Resolve each repo to an absolute path.
-- **Stack:** a word that is not a step or a repo, given with exactly one repo, is a stack name in that repo (`/nightlight c0d3ster lead-map`). It replaces Step 2 with the Stack readiness step below. A word that is none of these: say so and ask, never guess.
+- **Stack:** a word that is not a step or a repo, given with exactly one repo, is a stack name in that repo (`/nightlight:nightlight c0d3ster lead-map`). It replaces Step 2 with the Stack readiness step below. A word that is none of these: say so and ask, never guess.
 - **Step:** quick-starts the flow at that point and skips the Step 2 question: `discover` → Step 3a, `plan` → Step 3b, `execute` or `overnight` → Step 4. Only `execute`/`overnight` (or picking Execute in Step 2) goes to ranking without the execute question; every other path asks first. Step 1 (fresh repos) still runs first, for the repos in scope only.
 - `--deep` is passed to discover.
 
@@ -44,7 +44,7 @@ This skill orchestrates; the other skills do the work. "Run `/<skill>`" below me
 A repo is fresh when it has no `docs/nightlight-meta.json`: it has never been planned or migrated. Check every repo in one Bash call.
 
 - None fresh: go to Step 2 silently.
-- Some fresh: list them in one question (multi-select, none selected means skip all) asking which to migrate now, then for each chosen repo ask the destination: GitHub issues, Linear, or keep `TASKS.md` (local mode needs no migration; it becomes non-fresh at its first plan). Run `/migrate-tasks --to <github|linear>` for each, one repo at a time. A migration that stops (dirty tree, not on the default branch, declined flip) is reported and that repo carries on in its current mode.
+- Some fresh: list them in one question (multi-select, none selected means skip all) asking which to migrate now, then for each chosen repo ask the destination: GitHub issues, Linear, or keep `TASKS.md` (local mode needs no migration; it becomes non-fresh at its first plan). Run `/nightlight:migrate-tasks --to <github|linear>` for each, one repo at a time. A migration that stops (dirty tree, not on the default branch, declined flip) is reported and that repo carries on in its current mode.
 
 ## Step 2: choose the entry point
 
@@ -64,30 +64,30 @@ Unlike `overnight.sh --stack`, which dispatches whatever open tasks carry the ta
 
 Show the stack in order with each member's state, then resolve, in this order:
 
-1. **Unplanned members:** run `/plan-tasks` scoped to them (Step 3b rules, including the merged-Finalize check), then re-run the dry-run.
+1. **Unplanned members:** run `/nightlight:plan-tasks` scoped to them (Step 3b rules, including the merged-Finalize check), then re-run the dry-run.
 2. **Open decisions** (`Open decision:` lines, `nl:decision` items in the stack): name them; the members that depend on them can't run until I decide. Ask me to settle each now (planning writes it as `Decided:`) or to run only the members ahead of it.
 3. **Blocked members** (`[!]`, `nl:blocked`): every later member would build without that work, so the run stops just before the first one. Show its reason; a block on a merged dependency is cleared by the next housekeeping, so say so rather than guess.
 4. **Cross-repo waits** (`Waits on:`, `Depends on: <other repo>`): name them and whether the other side shipped (its PR state); unshipped means stop before that member.
 5. **Needs-human members** (`[/]`, `nl:needs-human`): fine to build on (stacks don't wait for review), but list the pending human step.
 
-The runnable prefix is the stack's dispatchable tasks in order, up to the first member that a decision, block, or wait stops. Show it and ask whether to execute it or stop here, unless the args also named `execute` or `overnight`. Executing goes to Step 4 with just that prefix, which `/overnight` keeps in stack order. An empty prefix: say what has to happen first and stop.
+The runnable prefix is the stack's dispatchable tasks in order, up to the first member that a decision, block, or wait stops. Show it and ask whether to execute it or stop here, unless the args also named `execute` or `overnight`. Executing goes to Step 4 with just that prefix, which `/nightlight:overnight` keeps in stack order. An empty prefix: say what has to happen first and stop.
 
 ## Step 3a: discover
 
-Run `/discover-tasks [--deep]`. Then go straight to Step 3b for the repos where discovery added anything (and any with older unplanned items). Nothing added and nothing unplanned anywhere: say so and go to Step 4 with "highest priority".
+Run `/nightlight:discover-tasks [--deep]`. Then go straight to Step 3b for the repos where discovery added anything (and any with older unplanned items). Nothing added and nothing unplanned anywhere: say so and go to Step 4 with "highest priority".
 
 ## Step 3b: plan
 
-Run `/plan-tasks` on the repos with unplanned items (Discovered, or `nl:discovered` issues; per the dry-run snapshot, plus anything Step 3a just added). No repo has any: say so and skip to Step 4. Record the ids each repo's approved write assigned (local `#<n>`, issue numbers, Linear identifiers) and confirm its Finalize merged (local mode) before moving on: overnight reads the default branch, so an unmerged plan PR means those tasks don't exist yet for dispatch. Say which repos that affects.
+Run `/nightlight:plan-tasks` on the repos with unplanned items (Discovered, or `nl:discovered` issues; per the dry-run snapshot, plus anything Step 3a just added). No repo has any: say so and skip to Step 4. Record the ids each repo's approved write assigned (local `#<n>`, issue numbers, Linear identifiers) and confirm its Finalize merged (local mode) before moving on: overnight reads the default branch, so an unmerged plan PR means those tasks don't exist yet for dispatch. Say which repos that affects.
 
 Then always ask the execute question, whichever step led here: execute **the work just planned**, **the highest-priority work overall** (which may include it), or **stop here**. Recommend the work just planned when this run discovered it, the highest priority otherwise. Stop ends with the Step 5 summary and no run.
 
 ## Step 4: execute
 
-Run `/overnight` with the repo set in scope. Pass `only <repo>:<id>,...` with the ids Step 3b recorded when I chose the work just planned, or the stack's runnable prefix from Stack readiness (one repo, stack order). With "highest priority", pass no `only`. It ranks, gets my approval, and launches; every approval in it still applies.
+Run `/nightlight:overnight` with the repo set in scope. Pass `only <repo>:<id>,...` with the ids Step 3b recorded when I chose the work just planned, or the stack's runnable prefix from Stack readiness (one repo, stack order). With "highest priority", pass no `only`. It ranks, gets my approval, and launches; every approval in it still applies.
 
 ## Step 5: summary
 
-End with a summary: repos migrated, items discovered, tasks planned (ids), and the run order and command `/overnight` launched (or that I stopped before running).
+End with a summary: repos migrated, items discovered, tasks planned (ids), and the run order and command `/nightlight:overnight` launched (or that I stopped before running).
 
 Do not implement any code in this session; overnight's own task sessions do that.

@@ -1,6 +1,6 @@
 ---
 name: housekeeping
-description: Catches a target repo's task list up with its merged PRs. Closes (or archives, for TASKS.md) every task whose overnight PR merged, moves Linear issues with an open PR to In Review, deletes merged stack branches, marks finished stacks done, and flags conflicting labels. Use after merging overnight PRs by hand. /review-prs and the overnight runner follow the same steps.
+description: Catches a target repo's task list up with its merged PRs. Closes (or archives, for TASKS.md) every task whose overnight PR merged, moves Linear issues with an open PR to In Review, deletes merged stack branches, marks finished stacks done, and flags conflicting labels. Use after merging overnight PRs by hand. /nightlight:review-prs and the overnight runner follow the same steps.
 disable-model-invocation: true
 hooks:
   PreToolUse:
@@ -30,7 +30,7 @@ hooks:
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. The target repo is, in order: the --add-dir repo if one is attached; else the repo the args name (a sibling checkout's name, or a path); else the current working directory's repo (`git rev-parse --show-toplevel`) when it is a git checkout other than `<nl>`; else list the git checkouts beside `<nl>` and ask me to pick. Resolve it to an absolute path. Run scripts from `<nl>` by absolute path, never relative to the cwd. GitHub calls are REST: use the script below or `gh api`, and never `gh issue`, `gh pr`, `gh label` or `gh repo`, which need GraphQL and fail in cloud sessions. `<owner/repo>` is `bash <nl>/lib/github.sh slug <repo-path>`, except that issues and milestones use `github.repo` from `docs/nightlight-meta.json` when it's set.
 
-Usage: `/housekeeping [repo]`. Nothing here needs approval: a merged PR is the approval, and no task is closed without one. This skill never implements, reviews or merges anything. `/review-prs` and the overnight runner also follow these steps from this file; what their own prompt says about the run comes on top.
+Usage: `/nightlight:housekeeping [repo]`. Nothing here needs approval: a merged PR is the approval, and no task is closed without one. This skill never implements, reviews or merges anything. `/nightlight:review-prs` and the overnight runner also follow these steps from this file; what their own prompt says about the run comes on top.
 
 `taskSource` in the repo's `docs/nightlight-meta.json` picks the section below (missing means local). The label and status names used here are defaults: that file's `labels` and `linear.statuses` blocks override them. Wrap task ids in backticks in comments, commits and PR text.
 

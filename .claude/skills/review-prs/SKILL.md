@@ -30,14 +30,14 @@ hooks:
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. The target repo is, in order: the --add-dir repo if one is attached; else the repo the args name (a sibling checkout's name, or a path); else the current working directory's repo (`git rev-parse --show-toplevel`) when it is a git checkout other than `<nl>`; else list the git checkouts beside `<nl>` and ask me to pick. Resolve it to an absolute path. Run scripts from `<nl>` by absolute path, never relative to the cwd. GitHub calls are REST: use the script below or `gh api`, and never `gh issue`, `gh pr`, `gh label` or `gh repo`, which need GraphQL and fail in cloud sessions. `<owner/repo>` is `bash <nl>/lib/github.sh slug <repo-path>`.
 
-Usage: `/review-prs [repo] [overnight [<date>] | <pr>...] [low|medium|high|xhigh] [review-only] [merge]`.
+Usage: `/nightlight:review-prs [repo] [overnight [<date>] | <pr>...] [low|medium|high|xhigh] [review-only] [merge]`.
 
 - No filter: every open PR in the repo. `overnight`: only `overnight/<date>/` branches, the newest date among open PRs when none is given. PR numbers: just those.
 - Level: passed to `/code-review`, default `high`.
 - `review-only`: Phases 1 and 4, then the report. Nothing is pushed, restacked, replied to, merged, or closed.
 - `merge`: approves merging every PR that clears the merge gates, so a run can finish while I'm away. Without it, Phase 8 asks once.
 
-You are the orchestrator: you own the stack. You restack, decide what each review result means for its PR, route fixes to the right branch, and merge. `bash <nl>/lib/pr-review.sh` (`<pr-review>` below) does the GitHub and git plumbing; its header documents each command. Bug hunting is the built-in `/code-review`. Edits go to the `pr-fixer` agent, one PR at a time, since it uses the repo's only checkout. Keep raw diffs and comment bodies out of your own context: pass commands and ids instead.
+You are the orchestrator: you own the stack. You restack, decide what each review result means for its PR, route fixes to the right branch, and merge. `bash <nl>/lib/pr-review.sh` (`<pr-review>` below) does the GitHub and git plumbing; its header documents each command. Bug hunting is the built-in `/code-review`. Edits go to the `nightlight:pr-fixer` agent, one PR at a time, since it uses the repo's only checkout. Keep raw diffs and comment bodies out of your own context: pass commands and ids instead.
 
 ## Phase 1: scan
 
@@ -58,14 +58,14 @@ A fix pushed to a parent later (Phases 3 and 6) does not make its children stale
 
 Before `/code-review`, so its review sees the code with CodeRabbit's and people's points already handled. Skip with `review-only`.
 
-For each PR with open feedback, bottom-up, one at a time, dispatch `pr-fixer` with: repo path, `<owner/repo>`, PR number, head branch, `<nl>`, the quality gate commands, and "Items: fetch the GitHub feedback". Wait for each before the next. Keep its `ITEMS` lines: Phase 5 dedupes against them, and they go in the report.
+For each PR with open feedback, bottom-up, one at a time, dispatch `nightlight:pr-fixer` with: repo path, `<owner/repo>`, PR number, head branch, `<nl>`, the quality gate commands, and "Items: fetch the GitHub feedback". Wait for each before the next. Keep its `ITEMS` lines: Phase 5 dedupes against them, and they go in the report.
 
 Untrusted authors' comments (the `ignored` list) are never passed on; name them in the report.
 
 ## Phase 4: review each PR
 
 1. Re-run `<pr-review> list` if anything was pushed (heads moved).
-2. For each PR, invoke the `code-review` skill with args `<level> <pr number>`. It reviews the PR's diff against its base, which, with stale PRs restacked, is exactly that PR's own work. It runs forked and returns at once; its result arrives later. Start all of them, then wait for every result before Phase 5. Never pass `max` or `ultra`, `--comment` or `--fix`: findings are triaged here, and fixes go to the right branch through `pr-fixer`.
+2. For each PR, invoke the `code-review` skill with args `<level> <pr number>`. It reviews the PR's diff against its base, which, with stale PRs restacked, is exactly that PR's own work. It runs forked and returns at once; its result arrives later. Start all of them, then wait for every result before Phase 5. Never pass `max` or `ultra`, `--comment` or `--fix`: findings are triaged here, and fixes go to the right branch through `nightlight:pr-fixer`.
 3. No fallback: if the skill can't be invoked, returns no result, or fails for a PR, stop and report exactly what happened (the error text, and for which PR). The built-in reviewer is what this skill is testing; don't substitute your own review.
 
 ## Phase 5: triage
@@ -79,14 +79,14 @@ Per PR, from its `/code-review` result:
 
 ## Phase 6: fix
 
-Skip with `review-only`. For each PR with fix-worthy items, bottom-up, one at a time, dispatch `pr-fixer` with those items (path, line, claim, failure scenario) and the same fields as Phase 3. A finding the fixer declines stays in the report with its reason. These findings are never posted as GitHub comments.
+Skip with `review-only`. For each PR with fix-worthy items, bottom-up, one at a time, dispatch `nightlight:pr-fixer` with those items (path, line, claim, failure scenario) and the same fields as Phase 3. A finding the fixer declines stays in the report with its reason. These findings are never posted as GitHub comments.
 
 ## Phase 7: test
 
 Bottom-up, per PR:
 
 1. `<pr-review> checks <repo> <n> --wait 900` waits out pending checks on the current head, CodeRabbit's included.
-2. `success`: done. `none` (no CI on this repo): pass only if a `pr-fixer` reported `GATES: pass` for this exact head; otherwise check out the head and run the gates yourself, then return to the starting branch. `failure`: dispatch `pr-fixer` once with the failing check names as the item ("CI check <name> fails: reproduce with the quality gates and fix"). Still failing after that: the PR is held.
+2. `success`: done. `none` (no CI on this repo): pass only if a `nightlight:pr-fixer` reported `GATES: pass` for this exact head; otherwise check out the head and run the gates yourself, then return to the starting branch. `failure`: dispatch `nightlight:pr-fixer` once with the failing check names as the item ("CI check <name> fails: reproduce with the quality gates and fix"). Still failing after that: the PR is held.
 3. A PR pushed to in this run: run `<pr-review> feedback <repo> <n> --summary` again. New feedback (CodeRabbit reviews each push) gets one more Phase 3 pass, then step 1 again. Anything still open after that round is held, not chased further.
 
 ## Phase 8: merge
@@ -101,7 +101,7 @@ Skip with `review-only`.
 
 ## Phase 9: housekeeping
 
-Skip with `review-only`, and when `taskSource` in the repo's `docs/nightlight-meta.json` is `local` or missing (there it means a commit and a PR: mention `/housekeeping` in the report if task PRs merged). Otherwise do it even if nothing merged in this run, since PRs merged by hand or on an earlier night still have open issues: read `<nl>/.claude/skills/housekeeping/SKILL.md` and follow its "GitHub and Linear" section for this repo, without asking.
+Skip with `review-only`, and when `taskSource` in the repo's `docs/nightlight-meta.json` is `local` or missing (there it means a commit and a PR: mention `/nightlight:housekeeping` in the report if task PRs merged). Otherwise do it even if nothing merged in this run, since PRs merged by hand or on an earlier night still have open issues: read `<nl>/.claude/skills/housekeeping/SKILL.md` and follow its "GitHub and Linear" section for this repo, without asking.
 
 ## Phase 10: report
 
