@@ -1,6 +1,6 @@
 {
   "name": "nightlight",
-  "description": "Unattended overnight Claude Code sessions that turn task queues into reviewable PRs.",
+  "description": "From PRD to merged PRs in Claude Code, with the coding done overnight.",
   "owner": { "name": "Cody D.", "url": "https://github.com/c0d3ster" },
   "plugins": [{ "name": "nightlight", "source": "./" }]
 }
