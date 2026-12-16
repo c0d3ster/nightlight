@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Leave a light on while you sleep.</strong></p>
 
-<p align="center">From PRD to merged PRs in Claude Code, with the coding done overnight.</p>
+<p align="center">Plan by day, build overnight, merge by morning.</p>
 
 <!-- Demo: a 30 to 60 second GIF or video of queueing tasks, the run, and the PRs waiting in the morning goes here. -->
 
