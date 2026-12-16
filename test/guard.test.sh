@@ -99,10 +99,24 @@ test_skills_register_the_guard() {
   # The plugin directory's validator blocks anything fancier in a hook command.
   local f want='bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
   for f in "$NL"/.claude/skills/*/SKILL.md; do
-    eq "$(sed -n '/^---$/,/^---$/s/^ *command: //p' "$f")" "'$want'" "$f hook command"
+    eq "$(sed -n '/^---$/,/^---$/s/^ *command: //p' "$f" | sort -u)" "'$want'" "$f hook command"
   done
   has "$(jq -cn '{tool_name: "Bash", tool_input: {command: "git merge x"}}' | CLAUDE_PLUGIN_ROOT="$NL" bash -c "$want")" \
     '"permissionDecision":"ask"' "the command finds the guard from the plugin root"
+}
+# The hooks name what they cover, so no other call waits for the guard. A deny
+# rule outside that would never be checked.
+test_hooks_cover_every_deny_rule() {
+  local first="$NL/.claude/skills/overnight/SKILL.md" f hooks rule matcher
+  hooks="$(sed -n '/^hooks:$/,/^---$/p' "$first")"; matcher="$(sed -n 's/^ *- matcher: "\(mcp__.*\)"$/\1/p' <<< "$hooks")"
+  for f in "$NL"/.claude/skills/*/SKILL.md; do eq "$(sed -n '/^hooks:$/,/^---$/p' "$f")" "$hooks" "$f has the same hooks"; done
+  while IFS= read -r rule; do
+    case "$rule" in
+      'Bash('*) rule="${rule#Bash(}"; has "$hooks" "if: \"Bash(${rule%% *} *)\"" "a hook for $rule" ;;
+      'Read(.env'*) has "$hooks" 'if: "Read(//**/.env*)"' "a hook for $rule" ;;
+      *) [[ "$rule" =~ ^($matcher)$ ]] || fail "no hook for $rule" ;;
+    esac
+  done < <(jq -r '.permissions.deny[]' "$NL/.claude/settings.json" | tr -d '\r')
 }
 # The agents only read, and a plugin would ignore their frontmatter hooks.
 test_agents_register_no_hooks() {

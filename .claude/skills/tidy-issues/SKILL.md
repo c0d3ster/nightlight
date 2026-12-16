@@ -4,7 +4,23 @@ description: Reviews all of a repo's open GitHub issues (unlabeled, queued nl:* 
 disable-model-invocation: true
 hooks:
   PreToolUse:
-    - matcher: "Bash|Read|mcp__.*"
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          if: "Bash(git *)"
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+        - type: command
+          if: "Bash(gh *)"
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+        - type: command
+          if: "Bash(rm *)"
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+    - matcher: "Read"
+      hooks:
+        - type: command
+          if: "Read(//**/.env*)"
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+    - matcher: "mcp__linear__delete_(comment|attachment|status_update|diff_comment)|mcp__playwright__browser_(run_code_unsafe|file_upload)"
       hooks:
         - type: command
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
