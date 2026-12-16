@@ -69,6 +69,22 @@ test_unreadable_settings_blocks() {
   echo '{"tool_name": "Bash", "tool_input": {"command": "ls"}}' | bash "$TMP/nl/lib/guard.sh" 2>/dev/null
   eq "$?" 2 "fails closed"
 }
+# guard.sh lists nl_settings' force-push denies itself, to stay a single jq.
+test_script_only_denies_ask_too() {
+  local rule n=0
+  source "$NL/lib/settings.sh"
+  while IFS= read -r rule; do
+    rule="${rule#Bash(}"; asks Bash "$(sed 's/\*/ x /g' <<< "${rule%)}")"; n=$((n + 1))
+  done < <(jq -rn --argjson all "$(nl_settings "$NL")" --slurpfile own "$NL/.claude/settings.json" \
+    '$all.permissions.deny - $own[0].permissions.deny | .[] | select(startswith("Bash("))')
+  eq "$n" 6 "nl_settings' own Bash denies"
+}
+# A Mac's stock bash is 3.2, and a guard that fails there blocks every call.
+test_runs_on_bash_3_2() {
+  echo 'enable -n mapfile readarray' > "$TMP/old-bash"
+  BASH_ENV="$TMP/old-bash" asks Bash 'git merge other'
+  eq "$(grep -nE 'mapfile|readarray|(declare|local) -A|(,,|\^\^)\}' "$NL/lib/guard.sh")" "" "no bash 4 syntax"
+}
 test_skills_register_the_guard() {
   local f
   for f in "$NL"/.claude/skills/*/SKILL.md; do

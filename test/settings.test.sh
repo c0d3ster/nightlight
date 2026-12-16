@@ -23,6 +23,7 @@ test_script_rules_are_absolute() {
 }
 test_auto_mode_rules_pass_through() {
   local out; out="$(nl_settings "$TMP")"
+  lacks "$(jq -c .autoMode <<< "$out")" 'github.com/' "autoMode names no account, since every install ships it"
   eq "$(jq -r '[.autoMode | .environment, .hard_deny, .soft_deny | index("$defaults") != null] | all' <<< "$out")" true "every autoMode list keeps the defaults"
   has "$(deny_rules "$out")" 'Bash(git push *--mirror*)'
   has "$(deny_rules "$out")" 'Bash(git -C * push *--all*)'
