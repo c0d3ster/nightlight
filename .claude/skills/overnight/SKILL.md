@@ -7,7 +7,7 @@ hooks:
     - matcher: "Bash|Read|mcp__.*"
       hooks:
         - type: command
-          command: 'f="$(cd -P "$CLAUDE_PLUGIN_ROOT" 2>/dev/null && cd ../../.. && pwd)/lib/guard.sh"; [ -f "$f" ] || { echo "nightlight guard not found from $CLAUDE_PLUGIN_ROOT; re-run install.sh" >&2; exit 2; }; exec bash "$f"'
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
 ---
 
 ## Repos

@@ -96,10 +96,13 @@ test_runs_on_bash_3_2() {
   eq "$(grep -nE 'mapfile|readarray|(declare|local) -A|(,,|\^\^)\}' "$NL/lib/guard.sh")" "" "no bash 4 syntax"
 }
 test_skills_register_the_guard() {
-  local f
+  # The plugin directory's validator blocks anything fancier in a hook command.
+  local f want='bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
   for f in "$NL"/.claude/skills/*/SKILL.md; do
-    has "$(sed -n '/^---$/,/^---$/p' "$f")" 'lib/guard.sh' "$f registers the guard"
+    eq "$(sed -n '/^---$/,/^---$/s/^ *command: //p' "$f")" "'$want'" "$f hook command"
   done
+  has "$(jq -cn '{tool_name: "Bash", tool_input: {command: "git merge x"}}' | CLAUDE_PLUGIN_ROOT="$NL" bash -c "$want")" \
+    '"permissionDecision":"ask"' "the command finds the guard from the plugin root"
 }
 # The agents only read, and a plugin would ignore their frontmatter hooks.
 test_agents_register_no_hooks() {
