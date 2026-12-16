@@ -65,7 +65,7 @@ Rank from the titles and those signals. Open a task's full text (TASKS.md block,
 1. Each repo in the approved order must be on its default branch (`git -C <repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD`, strip `origin/`, fall back to `main` then `master`) with a clean tree (`git -C <repo> status --porcelain` empty): overnight checks out and pulls the default branch itself, and a dirty tree breaks that. Any that isn't: name it and drop it from the command, or stop if I'd rather fix it first.
 2. Launch right away, without asking: the approval in Step 3 is the go. Run `bash <nl>/lib/new-window.sh "<the approved command line>"` (the whole `;` chain as one argument, so repos still run one at a time). It returns at once and opens one terminal window (mintty on Windows, Terminal.app on macOS, the desktop's terminal on Linux) with the run's live output. Never run overnight inside this session (no `run_in_background`): the run would die with the session and its output would be hidden. Tell me in a few lines:
    - the window stays open after the run for its summary, and closing it early stops the run;
-   - logs land in `<nl>/logs/<repo>/<date>/`; keep the machine awake;
+   - logs land in `logs/<repo>/<date>/` in the state dir (`~/.config/nightlight` by default); keep the machine awake;
    - the plain command line, in case I'd rather run it in a terminal of my own;
    - `/nightlight:review-prs` for the morning.
      If it prints `no terminal window to open here`, relay the command it printed instead.
