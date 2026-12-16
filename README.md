@@ -17,7 +17,7 @@ claude plugin marketplace add c0d3ster/nightlight
 claude plugin install nightlight@nightlight
 ```
 
-Then run `/nightlight:setup` once in a Claude session to add the `nightlight` terminal command. You need Bash 4.3+, Claude Code, git, jq and the GitHub CLI logged in with `gh auth login` ([full requirements](#requirements)).
+Then run `/nightlight:setup` once in a Claude session to add the `nightlight` terminal command. You need Claude Code, git, jq and the GitHub CLI logged in with `gh auth login`, plus Git Bash on Windows ([full requirements](#requirements)).
 
 ## The workflow
 
@@ -37,7 +37,7 @@ To start, open Claude in any repo and run `/nightlight:nightlight`. It sets the 
 - **You merge, not the agent.** Sessions can't merge their own work or edit their permissions. Every task PR waits for you.
 - **Stacked PRs for dependent work.** Tasks that build on each other chain as a stack and pass context forward through stack notes. Independent tasks branch from `main`.
 - **Bounded cost.** Every task gets a fresh session with no shared memory, so a task costs only its own work.
-- **Runs on Windows, macOS and Linux.** On Windows it runs in Git Bash.
+- **Runs on Windows, macOS and Linux.** It uses the Bash that macOS ships, so there's nothing extra to install, and CI runs the suite on macOS and Linux. On Windows it runs in Git Bash.
 - **Works in Claude Code on the web.** Every GitHub call is REST through `gh api`, so the skills run in cloud sessions, which block GraphQL. Cloud sessions have no `--add-dir`, so name the target repo or pick it when asked.
 - **Your tracker, no infrastructure.** Tasks come from a `TASKS.md`, GitHub issues or Linear. It's plain bash with no server, daemon or telemetry ([what it runs and sends](#what-nightlight-runs-and-sends)).
 
