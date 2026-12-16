@@ -10,6 +10,15 @@ test_passes_through() {
   local rc=0; nl_git -C "$c" rev-parse --verify --quiet refs/heads/nope || rc=$?
   eq "$rc" 1 "git's own exit code"
 }
+# What macOS uses, tested wherever perl is.
+test_perl_timeout() {
+  command -v perl >/dev/null || return 0
+  local rc=0 start=$SECONDS
+  eq "$(nl_perl_timeout 5 bash -c 'echo out; exit 3'; echo "rc $?")" $'out\nrc 3' "output and exit code pass through"
+  nl_perl_timeout 1 bash -c 'sleep 30; true' || rc=$?
+  eq "$rc" 124 "timeout exit code"
+  (( SECONDS - start < 10 )) || fail "took $((SECONDS - start))s"
+}
 test_times_out() {
   mkdir -p "$TMP/bin"; printf '#!/usr/bin/env bash\nsleep 30\n' > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
   local rc=0 start=$SECONDS

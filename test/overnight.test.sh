@@ -8,7 +8,8 @@ source "$NL/lib/git.sh"
 for fn in task_branch_token find_orphan_branches load_task_prs find_task_pr resolve_base_branch stack_branch_is_live \
   gh_prompt_prs gh_prompt_pr_create test_cmd_prompt build_task_prompt build_housekeeping_prompt \
   out_of_scope only_order dry_run_repo pr_checks_on merged_open_tasks; do
-  eval "$(sed -n "/^$fn() {/,/^}/p" "$NL/overnight.sh")"
+  body="/^$fn() {/,/^}/p" # bash 3.2 brace-expands this inside $(...)
+  eval "$(sed -n "$body" "$NL/overnight.sh")"
   declare -F "$fn" >/dev/null || { echo "can't load $fn from overnight.sh"; exit 1; }
 done
 GH_REPO_SLUG=acme/app

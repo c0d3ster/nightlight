@@ -76,7 +76,7 @@ test_find_related() {
   route "GET search/issues?q=$(gh_uri "Migrated from TASKS.md #5 ( x repo:$R is:issue")&per_page=30" fx-search.json
   local out; out="$(ts_find_related /nowhere '"Migrated" from TASKS.md #5 ( -x:')"
   eq "$(head -n1 <<< "$out")" "$(jq -r '.items[0] | "\(.state)\t#\(.number)\t\(.title)"' "$GH_STUB_FIXTURES/fx-search.json")"
-  eq "$(wc -l <<< "$out")" "$(jq '.items | length' "$GH_STUB_FIXTURES/fx-search.json")"
+  eq "$(grep -c '' <<< "$out")" "$(jq '.items | length' "$GH_STUB_FIXTURES/fx-search.json")"
   eq "$(ts_find_related /nowhere '"" : -')" "" "empty after defusing: no call"; eq "$(ncalls search)" 1
 }
 test_ensure_labels() {
