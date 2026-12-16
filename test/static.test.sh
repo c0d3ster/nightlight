@@ -24,6 +24,11 @@ test_prd_contract() {
   for f in discover-tasks plan-tasks write-prd; do has "$(cat ".claude/skills/$f/SKILL.md")" "$ref" "$f PRD reference"; done
 }
 
+# Macs ship bash 3.2. CI runs the suite on it; this catches the common slips here.
+test_no_bash_4_syntax() {
+  eq "$(grep -nE '(^|[^a-z])(mapfile|readarray|coproc)[[:space:]]|(declare|local|typeset) -[a-zA-Z]*[An]|(,,?|\^\^?|@[QEPAKa])\}|\|&|&>>|wait -n|\[\[ -v ' *.sh lib/*.sh cli/nightlight | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#')" "" "needs bash 4"
+}
+
 # References use /nightlight:<skill> and `nightlight:<agent>`, since a bare name
 # can belong to another skill. Paths (/nightlight/lib, /overnight.sh) are fine.
 BARE='(^|[^:A-Za-z0-9_-])/(nightlight|plan-tasks|discover-tasks|migrate-tasks|tidy-issues|write-prd|review-prs|housekeeping|overnight|setup)([^A-Za-z0-9.:/_-]|[.:]([^A-Za-z]|$)|$)|`(task-scout|task-investigator|pr-fixer)`'

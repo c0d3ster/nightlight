@@ -38,7 +38,7 @@ done
 if [[ ${#DIRS[@]} -eq 0 ]]; then
   ROOT="$(nl_repos_root)" && REPOS="$(nl_find_repos "$ROOT")" || exit 1
   [[ -n "$REPOS" ]] || { echo "no git repos under $ROOT"; exit 1; }
-  mapfile -t DIRS <<< "$REPOS"
+  while IFS= read -r d; do DIRS+=("$d"); done <<< "$REPOS"
 fi
 ADD_DIRS=()
 for d in "${DIRS[@]}"; do ADD_DIRS+=(--add-dir "$d"); done

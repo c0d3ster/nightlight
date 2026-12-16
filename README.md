@@ -27,7 +27,7 @@ It opens a session running [`/nightlight:nightlight`](#skills), which sets the r
 
 ## Requirements
 
-- Bash 4.3+. macOS ships 3.2, so `brew install bash` and put it first on `PATH`.
+- Bash 3.2 or newer. The one macOS ships works, from Terminal, iTerm or any other terminal; on Windows, use Git Bash.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code), logged in.
 - Git, [jq](https://jqlang.org/download), and the GitHub CLI authenticated with `gh auth login`. Every GitHub call is REST through `gh api`, so it also works in Claude Code cloud sessions, which block GraphQL.
 - Optional: [pnpm](https://pnpm.io), used only as a script alias runner.

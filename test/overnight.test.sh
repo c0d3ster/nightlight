@@ -91,16 +91,16 @@ test_orphans_and_live() {
   stack_branch_is_live "$c" unknown || fail "gh failure counts as live"
 }
 test_resolve_base_branch() {
-  local c; c="$(make_repo acme/app)"; local -A map=()
+  local c; c="$(make_repo acme/app)"; local map=""
   git -C "$c" branch -q prior; git -C "$c" push -q origin prior
-  eq "$(resolve_base_branch "$c" solo main map)" main
+  eq "$(resolve_base_branch "$c" solo main "$map")" main
   echo '[{"number": 2, "state": "open", "merged_at": null}]' > "$TMP/o.json"; branch_prs prior "$TMP/o.json"
-  eq "$(resolve_base_branch "$c" s main map $'## x\nBranch: prior')" prior "unmerged: chain"
+  eq "$(resolve_base_branch "$c" s main "$map" $'## x\nBranch: prior')" prior "unmerged: chain"
   : > "$GH_STUB_DIR/routes"
   echo '[{"number": 2, "state": "closed", "merged_at": "2026-11-02T00:00:00Z"}]' > "$TMP/m.json"; branch_prs prior "$TMP/m.json"
-  eq "$(resolve_base_branch "$c" s main map $'## x\nBranch: prior' 2>"$TMP/e")" main "merged: re-root"
+  eq "$(resolve_base_branch "$c" s main "$map" $'## x\nBranch: prior' 2>"$TMP/e")" main "merged: re-root"
   has "$(cat "$TMP/e")" "already merged into main"
-  map[s]=same-run; eq "$(resolve_base_branch "$c" s main map)" same-run
+  map=$'s\told\nsolo-ish\tother\ns\tsame-run\n'; eq "$(resolve_base_branch "$c" s main "$map")" same-run
 }
 
 test_only_order() {

@@ -192,8 +192,10 @@ cmd_note() {
 # before children. TIP holds each one's origin tip before anything moves: the
 # tips are the cut points, which works whether a parent was rebased, merged, or
 # only had commits appended.
-ORDER=()
-declare -A PARENT=() NUMBER=() TIP=()
+# PARENT and NUMBER, like TIP, run parallel to ORDER (bash 3.2 has no maps).
+ORDER=() PARENT=() NUMBER=() TIP=()
+# at <branch>: sets I to its index in ORDER.
+at() { for I in "${!ORDER[@]}"; do [[ "${ORDER[I]}" != "$1" ]] || return 0; done; die "$1 is not in this stack"; }
 
 # clean_and_fetch <repo>: the restack checks branches out, so the tree must be clean.
 clean_and_fetch() {
@@ -217,15 +219,15 @@ pr_info() {
 # collect <repo> <slug> <branch>: fills ORDER, PARENT, NUMBER and TIP. A local
 # copy of a branch above that differs from origin would be clobbered: refuse.
 collect() {
-  local repo="$1" open h n d; local -a queue=("$3")
+  local repo="$1" open h n d i; local -a queue=("$3")
   open="$(open_prs "$2")" || exit 1
-  ORDER=("$3"); TIP[$3]="$(git -C "$repo" rev-parse -q --verify "origin/$3")" || die "origin/$3 is missing"
+  ORDER=("$3"); TIP[0]="$(git -C "$repo" rev-parse -q --verify "origin/$3")" || die "origin/$3 is missing"
   while ((${#queue[@]})); do
     h="${queue[0]}"; queue=("${queue[@]:1}")
     while read -r n d; do
       [[ -n "$n" ]] || continue
-      ORDER+=("$d"); PARENT[$d]="$h"; NUMBER[$d]="$n"; queue+=("$d")
-      TIP[$d]="$(git -C "$repo" rev-parse -q --verify "origin/$d")" || die "origin/$d is missing; fetch and retry"
+      i=${#ORDER[@]}; ORDER+=("$d"); PARENT[i]="$h"; NUMBER[i]="$n"; queue+=("$d")
+      TIP[i]="$(git -C "$repo" rev-parse -q --verify "origin/$d")" || die "origin/$d is missing; fetch and retry"
       local_matches "$repo" "$d"
     done < <(jq -r --arg h "$h" '[.[] | select(.base == $h and (.fork | not))] | sort_by(.number)[] | "\(.number) \(.head)"' <<< "$open" | tr -d '\r')
   done
@@ -240,23 +242,23 @@ local_matches() {
 # rebase_push <repo> <branch> <onto> <cut>: replays <cut>..origin/<branch> onto
 # <onto> and pushes it with a lease on the tip it had.
 rebase_push() {
-  local repo="$1" b="$2" onto="$3" cut="$4" label="#${NUMBER[$2]:-?} ($2)"
+  local repo="$1" b="$2" onto="$3" cut="$4" label I; at "$b"; label="#${NUMBER[I]:-?} ($b)"
   if [[ "${DRY_RUN:-}" == 1 ]]; then echo "DRY_RUN: restack $label onto $onto" >&2; return 0; fi
   git -C "$repo" checkout -q -B "$b" "origin/$b" || die "couldn't check out $b"
   git -C "$repo" rebase -q --onto "$onto" "$cut" "$b" \
     || die "restacking $b onto $onto hit a conflict; the rebase is still in progress in $repo, and the branches above it are not restacked yet" 3
-  git -C "$repo" push -q --force-with-lease="$b:${TIP[$b]}" origin "$b" || die "couldn't push the restacked $b"
+  git -C "$repo" push -q --force-with-lease="$b:${TIP[I]}" origin "$b" || die "couldn't push the restacked $b"
   echo "restacked $label onto $onto"
 }
 
 # restack_above <repo> <onto>: every branch in ORDER after the first moves onto
 # its restacked parent, the first one's children onto <onto>.
 restack_above() {
-  local b p
-  for b in "${ORDER[@]:1}"; do
-    p="${PARENT[$b]}"
-    if [[ "$p" == "${ORDER[0]}" ]]; then rebase_push "$1" "$b" "$2" "${TIP[$p]}"
-    else rebase_push "$1" "$b" "$p" "${TIP[$p]}"; fi
+  local i p I
+  for ((i = 1; i < ${#ORDER[@]}; i++)); do
+    p="${PARENT[i]}"; at "$p"
+    if [[ "$I" == 0 ]]; then rebase_push "$1" "${ORDER[i]}" "$2" "${TIP[0]}"
+    else rebase_push "$1" "${ORDER[i]}" "$p" "${TIP[I]}"; fi
   done
 }
 
@@ -288,7 +290,7 @@ cmd_restack() {
   if [[ "$(jq '.upstream_commits > 0 or .mixed' <<< "$o")" != true ]]; then
     echo "#$pr ($head) is not stale; nothing to restack"; return 0
   fi
-  collect "$repo" "$slug" "$head"; local_matches "$repo" "$head"; NUMBER[$head]="$pr"
+  collect "$repo" "$slug" "$head"; local_matches "$repo" "$head"; NUMBER[0]="$pr"
   orig="$(git -C "$repo" branch --show-current)"
   rebase_push "$repo" "$head" "origin/$base" "$(jq -r .own_base <<< "$o")"
   if [[ "${DRY_RUN:-}" == 1 ]]; then restack_above "$repo" "origin/$head"; else restack_above "$repo" "$head"; fi
@@ -296,7 +298,7 @@ cmd_restack() {
 }
 
 cmd_merge() {
-  local repo="$1" pr="$2" slug head sha base b orig
+  local repo="$1" pr="$2" slug head sha base i orig
   num "$pr"; slug="$(gh_slug "$repo")" || exit 1
   clean_and_fetch "$repo"
   read -r head sha base <<< "$(pr_info "$repo" "$slug" "$pr")" && [[ -n "$head" ]] || exit 1
@@ -305,11 +307,11 @@ cmd_merge() {
   gh_write -X PUT "repos/$slug/pulls/$pr/merge" -f merge_method=rebase -f sha="$sha" >/dev/null || exit 1
   echo "merged #$pr ($head) into $base with rebase"
   # Retarget before the branch delete: deleting it closes PRs still based on it.
-  for b in "${ORDER[@]:1}"; do
-    [[ "${PARENT[$b]}" == "$head" ]] || continue
-    gh_write -X PATCH "repos/$slug/pulls/${NUMBER[$b]}" -f base="$base" >/dev/null \
-      || die "couldn't retarget #${NUMBER[$b]} to $base; $head was not deleted and nothing was restacked"
-    echo "retargeted #${NUMBER[$b]} to $base"
+  for ((i = 1; i < ${#ORDER[@]}; i++)); do
+    [[ "${PARENT[i]}" == "$head" ]] || continue
+    gh_write -X PATCH "repos/$slug/pulls/${NUMBER[i]}" -f base="$base" >/dev/null \
+      || die "couldn't retarget #${NUMBER[i]} to $base; $head was not deleted and nothing was restacked"
+    echo "retargeted #${NUMBER[i]} to $base"
   done
   gh_delete_branch "$repo" "$head" || true
 
