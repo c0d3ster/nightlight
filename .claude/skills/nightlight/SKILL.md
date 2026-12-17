@@ -37,7 +37,7 @@ Args, in any order and all optional: `/nightlight:nightlight [repo...] [stack] [
 - **Step:** quick-starts the flow at that point and skips the Step 2 question: `discover` → Step 3a, `plan` → Step 3b, `execute` or `overnight` → Step 4. Only `execute`/`overnight` (or picking Execute in Step 2) goes to ranking without the execute question; every other path asks first. Step 1 (fresh repos) still runs first, for the repos in scope only.
 - `--deep` is passed to discover.
 
-This skill orchestrates; the other skills do the work. "Run `/nightlight:<skill>`" below means: read `<nl>/.claude/skills/<skill>/SKILL.md` and follow it, with the repo set given here as its attached repos (one repo: single-repo mode; several: its multi-repo mode, without re-asking which repos). Every approval and confirmation those skills ask for still applies; never skip or batch them. Announce each step in one line before starting it. Keep a running list of the task ids each step plans (per repo) for Step 4.
+This skill orchestrates; the other skills do the work. Running a skill (as in `/nightlight:plan-tasks`) below means: read `<nl>/.claude/skills/<skill>/SKILL.md` and follow it, with the repo set given here as its attached repos (one repo: single-repo mode; several: its multi-repo mode, without re-asking which repos). Every approval and confirmation those skills ask for still applies; never skip or batch them. Announce each step in one line before starting it. Keep a running list of the task ids each step plans (per repo) for Step 4.
 
 ## Step 1: fresh repos
 
