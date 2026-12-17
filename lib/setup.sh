@@ -7,12 +7,20 @@ source "${BASH_SOURCE[0]%/*}/paths.sh"
 # nl_state: sets NL_STATE to the state dir. While that has no .env, points out
 # state an older version left in nightlight's folder, with the command to move it.
 nl_state() {
-  local old=() f
+  local old=() held=() f
   NL_STATE="$(nl_state_dir)" || exit 1
+  export NIGHTLIGHT_STATE_DIR="$NL_STATE" # absolute, so child processes see the same folder
   [[ ! -f "$NL_STATE/.env" ]] || return 0
-  for f in .env logs stats; do [[ ! -e "$f" ]] || old+=("$PWD/$f"); done
-  (( ${#old[@]} )) || return 0
-  echo "notice: nightlight's state now lives in $NL_STATE. Move yours with: mv$(printf ' %q' "${old[@]}" "$NL_STATE/")" >&2
+  for f in .env logs stats; do
+    [[ -e "$f" ]] || continue
+    # mv can't put a folder over a non-empty one: a run without .env already made these.
+    if [[ -e "$NL_STATE/$f" && -d "$f" ]]; then held+=("$f"); else old+=("$PWD/$f"); fi
+  done
+  (( ${#old[@]} + ${#held[@]} )) || return 0
+  local msg="notice: nightlight's state now lives in $NL_STATE."
+  (( ! ${#old[@]} )) || msg+=" Move yours with: mv$(printf ' %q' "${old[@]}" "$NL_STATE/")"
+  (( ! ${#held[@]} )) || msg+=" ${held[*]} also exist there already: merge the old ones into them by hand (cp -R old/. new/)."
+  echo "$msg" >&2
 }
 
 # nl_setup: checks tools and gh login, loads the state dir's .env when there is

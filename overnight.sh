@@ -1181,6 +1181,8 @@ run_repo() {
   # One folder per repo per day; each run's files are told apart by their
   # r<R>- prefix, matching the overnight/<date>/r<R>-... branch names.
   local today; today="$(date +%F)"
+  # Same-named repos in different places must not share logs, stats or ledger.
+  name="$(nl_repo_key "$NL_STATE" "$repo_path")"
   local logdir="$NL_STATE/logs/$name/$today"
   mkdir -p "$logdir"
   local run_num; run_num="$(next_run_number "$repo_path" "$today")"
@@ -1212,12 +1214,12 @@ run_repo() {
     local discovered; discovered="$(ts_discovered_count "$repo_path")" || discovered=0
     end_repo
     if [[ "${discovered:-0}" -gt 0 ]]; then
-      echo "$name has $discovered Discovered item(s) needing planning (run: pnpm plan $name)"
+      echo "$name has $discovered Discovered item(s) needing planning (run: pnpm plan $(printf '%q' "$repo_path"))"
       # Discovered items never start work; planning only on an interactive terminal.
       if [[ -t 0 && -t 1 ]]; then
         local answer
         read -r -p "Run planning now? [y/N] " answer
-        [[ "$answer" =~ ^[Yy] ]] && bash "$(dirname "$0")/plan.sh" "$name"
+        [[ "$answer" =~ ^[Yy] ]] && bash "$(dirname "$0")/plan.sh" "$repo_path"
       fi
     fi
     return 0
@@ -1459,11 +1461,16 @@ if [[ -n "$REPO" ]]; then
 else
   [[ -z "$STOP_AFTER$STACK$ONLY$EXTRA_INSTRUCTIONS$OVERRIDE_PROMPT" ]] || { echo "these run flags require a single target repo (--limit and --dry-run are the exceptions, they apply per repo)"; exit 1; }
   ROOT="$(nl_repos_root)" && REPOS="$(nl_find_repos "$ROOT")" || exit 1
-  [[ -n "$REPOS" ]] || { echo "no git repos under $ROOT"; exit 0; }
+  if [[ -z "$REPOS" && -n "${PROJECT_REPOS_DIR:-}" ]]; then
+    ROOT="$(nl_abspath "$PROJECT_REPOS_DIR")" && REPOS="$(nl_find_repos "$ROOT")" || exit 1
+  fi
+  [[ -n "$REPOS" ]] || { echo "no git repos under $ROOT"; exit 1; }
   repo_failures=0
-  while IFS= read -r d; do
-    run_repo "$d" </dev/null || repo_failures=$((repo_failures+1))
-  done <<< "$REPOS"
+  # The list rides on fd 3 and stdin stays the terminal's (the planning offer
+  # needs it); run_repo gets fd 3 closed so no child can eat the list.
+  while IFS= read -r d <&3; do
+    run_repo "$d" 3<&- || repo_failures=$((repo_failures+1))
+  done 3<<< "$REPOS"
   [[ $repo_failures -eq 0 ]] || echo "warn: $repo_failures repo(s) failed this run"
   (exit $(( repo_failures > 0 )))
 fi; exit $?

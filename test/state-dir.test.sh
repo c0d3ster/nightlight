@@ -72,6 +72,11 @@ test_legacy_state_notice() {
   mkdir stats; out="$( (nl_setup < /dev/null) 2>&1)" || fail "runs after the move"
   eq "$out" "" "no notice once the state dir has .env"
 }
+test_no_repo_run_fails_when_nothing_is_found() {
+  mkdir -p "$TMP/empty" "$TMP/none"; copy_nightlight "$TMP/copy"
+  local out; out="$(cd "$TMP/empty" && HOME="$TMP/empty" PROJECT_REPOS_DIR="$TMP/none" bash "$TMP/copy/overnight.sh" 2>&1 < /dev/null)" && fail "exit 0 with nothing to run"
+  has "$out" "no git repos under $(nl_abspath "$TMP/none")" "PROJECT_REPOS_DIR is scanned as the fallback"
+}
 test_linear_key_from_the_state_dir() {
   mkdir -p "$TMP/app/docs" "$TMP/state"
   echo '{"taskSource": "linear", "linear": {"teamId": "ENG"}}' > "$TMP/app/docs/nightlight-meta.json"

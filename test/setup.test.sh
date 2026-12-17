@@ -37,7 +37,23 @@ test_missing_tools_are_named() {
   return 0
 }
 
+test_state_dir_is_exported_absolute() {
+  in_clone
+  (cd "$TMP/nl" && NIGHTLIGHT_STATE_DIR=rel NL_CALLER_PWD="$TMP" nl_state && [[ "$NIGHTLIGHT_STATE_DIR" == "$NL_STATE" && "$NL_STATE" != rel ]]) || fail "exports the resolved path"
+}
+test_notice_only_prints_a_working_mv() {
+  in_clone
+  mkdir -p "$TMP/nl/logs" "$TMP/nl/stats" "$TMP/state/logs/x"
+  local out; out="$(nl_state 2>&1)"
+  has "$out" "mv " "stats can still move"
+  has "$out" "$TMP/nl/stats" "stats is in the mv"
+  lacks "$(sed -n "s/.*Move yours with: //p" <<< "$out" | sed "s/ also exist.*//")" "$TMP/nl/logs" "logs would collide, so no mv for it"
+  has "$out" "logs also exist there already"
+}
+
 t "no .env: runs, writes none" test_no_env_is_fine
 t "loads .env; PROJECT_REPOS_DIR is optional but must exist when set" test_loads_env_and_checks_the_folder
+t "state dir exported as an absolute path" test_state_dir_is_exported_absolute
+t "the move notice never prints an mv that fails" test_notice_only_prints_a_working_mv
 t "missing tools are listed by name" test_missing_tools_are_named
 done_testing
