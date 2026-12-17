@@ -62,5 +62,11 @@ test_local_is_the_plain_sweep() {
   C="$(make_repo $R)"; has "$(bash "$S" "$C")" "nothing to sweep"; eq "$(ncalls)" 0
 }
 
+test_sweep_reads_the_repo_without_path_conversion() {
+  C="$(make_repo $R)"; mkdir -p "$C/docs/stack-notes"; echo "# x" > "$C/docs/stack-notes/ui.md"
+  local out; out="$(MSYS_NO_PATHCONV=1 bash "$S" "$C")"
+  lacks "$out" "gh could not read" "repo path survives"; lacks "$out" "can't read the GitHub repo slug"
+}
+
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
 done_testing

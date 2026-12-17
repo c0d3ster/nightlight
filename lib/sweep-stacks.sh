@@ -10,7 +10,8 @@
 # If the tracker can't be read it exits 1 before sweeping, so a lookup failure
 # never makes a stack look finished.
 set -u
-repo="$(cd "${1:?usage: sweep-stacks.sh <repo-path> [--keep <stack>]...}" && pwd)" || exit 1
+source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
+repo="$(nl_abspath "${1:?usage: sweep-stacks.sh <repo-path> [--keep <stack>]...}")" || exit 1
 shift
 # The Linear key can come from nightlight's own env files, read relative to here.
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1

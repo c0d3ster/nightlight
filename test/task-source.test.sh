@@ -35,5 +35,14 @@ test_bad_meta_still_fails() {
   has "$(cat "$TMP/out")" "must be a non-empty string"
 }
 
+test_env_get_prefers_gitignored_files_without_path_conversion() {
+  source "$NL/lib/env.sh"
+  local d="$TMP/envrepo"; mkdir -p "$d"; (cd "$d" && git init -q)
+  echo ".env" > "$d/.gitignore"
+  echo "LINEAR_API_KEY=ignored" > "$d/.env"; echo "LINEAR_API_KEY=tracked" > "$d/.env.development"
+  local out; out="$(env_get LINEAR_API_KEY "$d" 2>"$TMP/err")"
+  eq "$out" ignored "gitignored file wins"; eq "$(cat "$TMP/err")" "" "no false warning"
+}
+
 for f in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do t "${f#test_}" "$f"; done
 done_testing
