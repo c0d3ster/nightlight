@@ -31,13 +31,16 @@ nl_pull() {
 # order: an absolute path; "." or a relative path, against NL_CALLER_PWD;
 # nightlight's own folder name, when it's a clone (an install folder is named
 # for its version); a bare name under PROJECT_REPOS_DIR, else in NL_CALLER_PWD.
+# With PROJECT_REPOS_DIR unset, a clone's own scripts also try the folder beside
+# the clone, so the README quick start works on a fresh clone.
 nl_resolve_repo() {
   local a="$1" here="${NL_CALLER_PWD:-$PWD}" nl
   nl="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   if [[ "$a" == /* || "$a" =~ ^[A-Za-z]:[\\/] ]]; then nl_abspath "$a"
   elif [[ "$a" == . || "$a" == .. || "$a" == ./* || "$a" == ../* || "$a" == */* ]]; then nl_abspath "$here/$a"
   elif [[ -e "$nl/.git" && "$a" == "$(basename "$nl")" ]]; then nl_abspath "$nl"
-  elif [[ -d "${PROJECT_REPOS_DIR:-}/$a" ]]; then nl_abspath "$PROJECT_REPOS_DIR/$a"
+  elif [[ -n "${PROJECT_REPOS_DIR:-}" && -d "$PROJECT_REPOS_DIR/$a" ]]; then nl_abspath "$PROJECT_REPOS_DIR/$a"
+  elif [[ -z "${PROJECT_REPOS_DIR:-}" && -e "$nl/.git" && "$here/" == "$nl/"* && -d "$(dirname "$nl")/$a" ]]; then nl_abspath "$(dirname "$nl")/$a"
   else nl_abspath "$here/$a"
   fi || { echo "error: can't find repo '$a' (a path, or a folder under PROJECT_REPOS_DIR)" >&2; return 1; }
 }
@@ -49,9 +52,11 @@ nl_resolve_repo() {
 # meant: nightlight's own folder (a clone's scripts, pnpm), home or / (cron, a
 # detached run). Fails with what to do when neither applies.
 nl_repos_root() {
-  local here nl
+  local here nl top
   here="$(nl_abspath "${NL_CALLER_PWD:-$PWD}")" || return 1
   nl="$(nl_abspath "$(dirname "${BASH_SOURCE[0]}")/..")"
+  # Inside a repo's subfolder, the repo is the root.
+  top="$(git -C "$here" rev-parse --show-toplevel 2>/dev/null)" && top="$(nl_abspath "$top")" && here="$top"
   if [[ "$here/" != "$nl/"* && "$here" != "$(nl_abspath "$HOME")" && "$here" != / ]]; then
     printf '%s\n' "$here"
   elif [[ -n ${PROJECT_REPOS_DIR:-} ]]; then
@@ -69,15 +74,37 @@ nl_repos_root() {
 nl_find_repos() {
   local root
   root="$(nl_abspath "$1")" || { echo "error: can't find folder '$1'" >&2; return 1; }
-  _nl_walk "$root" "${NIGHTLIGHT_SCAN_DEPTH:-4}"
+  _nl_walk "$root" "${NIGHTLIGHT_SCAN_DEPTH:-4}" 1
 }
+# A linked worktree (its .git is a file pointing into another repo's
+# .git/worktrees/) isn't a repo of its own below the root, so one repo doesn't
+# run several times a night.
 _nl_walk() {
-  local d="$1" n="$2" c
-  [[ ! -e "$d/.git" ]] || { printf '%s\n' "$d"; return 0; }
+  local d="$1" n="$2" root="${3:-0}" c
+  if [[ -e "$d/.git" ]]; then
+    [[ "$root" == 1 || ! -f "$d/.git" ]] || [[ "$(<"$d/.git")" != *"/.git/worktrees/"* ]] || return 0
+    printf '%s\n' "$d"; return 0
+  fi
   (( n > 0 )) || return 0
   for c in "$d"/*/; do
     c="${c%/}"
     [[ -d "$c" && ! -L "$c" && "${c##*/}" != node_modules ]] || continue
-    _nl_walk "$c" $((n - 1))
+    _nl_walk "$c" $((n - 1)) 0
   done
+}
+
+# nl_repo_key <state-dir> <repo-path>: the name logs/<key>/, stats/<key>.json and
+# the Linear status ledger use for a repo. Its folder name, so existing history
+# keeps working; only when another repo with the same folder name already owns
+# that name (recorded in logs/<name>/.repo-path, and that folder still exists)
+# is a checksum of the path added, as acquire_lock does for the lock.
+nl_repo_key() {
+  local state="$1" path="$2" name owner marker
+  name="$(basename "$path")"; marker="$state/logs/$name/.repo-path"
+  owner="$(cat "$marker" 2>/dev/null)" || owner=""
+  if [[ -n "$owner" && "$owner" != "$path" && -d "$owner" ]]; then
+    printf '%s-%s\n' "$name" "$(cksum <<< "$path" | cut -d' ' -f1)"; return 0
+  fi
+  mkdir -p "$state/logs/$name" && printf '%s\n' "$path" > "$marker"
+  printf '%s\n' "$name"
 }

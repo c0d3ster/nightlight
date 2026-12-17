@@ -57,6 +57,41 @@ test_repos_root() {
   local err; err="$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="" nl_repos_root 2>&1)" && fail "home with nothing set fails"
   has "$err" "no repo given"
 }
+test_unset_repos_dir_isnt_the_filesystem_root() {
+  mkdir -p "$TMP/work/here/sub"
+  eq "$(PROJECT_REPOS_DIR="" NL_CALLER_PWD="$TMP/work/here" nl_resolve_repo sub)" "$(native "$TMP/work/here/sub")"
+  [[ -d /tmp ]] && [[ "$(PROJECT_REPOS_DIR="" NL_CALLER_PWD="$TMP/work/here" nl_resolve_repo tmp 2>/dev/null)" != "$(nl_abspath /tmp)" ]] || fail "tmp resolved to /tmp"
+}
+test_a_clone_tries_the_folder_beside_it() {
+  mkdir -p "$TMP/c/nightlight/lib" "$TMP/c/some-repo" "$TMP/c/nightlight/.git"
+  cp "$NL/lib/paths.sh" "$TMP/c/nightlight/lib/"
+  local r; r() { PROJECT_REPOS_DIR="" NL_CALLER_PWD="$1" bash -c "source '$TMP/c/nightlight/lib/paths.sh'; nl_resolve_repo some-repo"; }
+  eq "$(r "$TMP/c/nightlight")" "$(native "$TMP/c/some-repo")" "from the clone's folder"
+  r "$TMP" 2>/dev/null && fail "from elsewhere a bare name isn't looked up beside the clone"
+  return 0
+}
+test_repos_root_from_a_repo_subfolder() {
+  git init -q "$TMP/app" && mkdir -p "$TMP/app/src/deep" "$TMP/home"
+  eq "$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/app/src/deep" PROJECT_REPOS_DIR="" nl_repos_root)" "$(native "$TMP/app")"
+  eq "$(HOME="$TMP/home" NL_CALLER_PWD="$NL/lib" PROJECT_REPOS_DIR="$TMP/app" nl_repos_root)" "$(native "$TMP/app")" "nightlight's own subfolder still falls back"
+}
+test_find_repos_skips_linked_worktrees() {
+  git init -q -b main "$TMP/w/main" && git -C "$TMP/w/main" commit -q --allow-empty -m i
+  git -C "$TMP/w/main" worktree add -q "$TMP/w/feature" -b feat
+  eq "$(nl_find_repos "$TMP/w")" "$(native "$TMP/w/main")" "the worktree isn't a second repo"
+  eq "$(nl_find_repos "$TMP/w/feature")" "$(native "$TMP/w/feature")" "unless it's the root"
+}
+test_repo_key_disambiguates_only_on_a_collision() {
+  mkdir -p "$TMP/work/api" "$TMP/personal/api" "$TMP/s"
+  local a b
+  a="$(nl_repo_key "$TMP/s" "$TMP/work/api")"; eq "$a" api "first keeps the folder name"
+  eq "$(nl_repo_key "$TMP/s" "$TMP/work/api")" api "same repo again"
+  b="$(nl_repo_key "$TMP/s" "$TMP/personal/api")"; [[ "$b" == api-* ]] || fail "second same-named repo is told apart: $b"
+  eq "$(nl_repo_key "$TMP/s" "$TMP/personal/api")" "$b" "stable"
+  rmdir "$TMP/work/api"
+  eq "$(nl_repo_key "$TMP/s" "$TMP/personal/api")" api "a moved or removed owner frees the name"
+}
+
 test_scripts_use_the_helpers() {
   local f
   for f in plan.sh discover.sh migrate.sh tidy.sh overnight.sh; do
