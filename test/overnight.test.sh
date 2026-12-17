@@ -102,6 +102,8 @@ test_resolve_base_branch() {
   eq "$(resolve_base_branch "$c" s main "$map" $'## x\nBranch: prior' 2>"$TMP/e")" main "merged: re-root"
   has "$(cat "$TMP/e")" "already merged into main"
   map=$'s\told\nsolo-ish\tother\ns\tsame-run\n'; eq "$(resolve_base_branch "$c" s main "$map")" same-run
+  map=$'2.10\tten\n'; eq "$(resolve_base_branch "$c" 2.1 main "$map" 2>/dev/null)" main "2.1 does not match 2.10"
+  map=$'a\\tb\tesc\n'; eq "$(resolve_base_branch "$c" 'a\tb' main "$map")" esc "backslashes stay literal"
 }
 
 test_only_order() {

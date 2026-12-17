@@ -485,7 +485,7 @@ resolve_base_branch() {
     echo "$default_branch"
     return 0
   fi
-  same_run="$(awk -F'\t' -v s="$stack" '$1 == s { b = $2 } END { print b }' <<< "$branch_map")"
+  same_run="$(NL_STACK="$stack" awk -F'\t' '($1 "") == (ENVIRON["NL_STACK"] "") { b = $2 } END { print b }' <<< "$branch_map")"
   if [[ -n "$same_run" ]]; then
     echo "$same_run"
     return 0

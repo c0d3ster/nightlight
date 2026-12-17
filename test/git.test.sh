@@ -19,6 +19,27 @@ test_perl_timeout() {
   eq "$rc" 124 "timeout exit code"
   (( SECONDS - start < 10 )) || fail "took $((SECONDS - start))s"
 }
+test_perl_forwards_signal() {
+  command -v perl >/dev/null || return 0
+  case "$OSTYPE" in msys*|cygwin*) return 0 ;; esac # no process-group signals there; macOS is the target
+  printf '#!/usr/bin/env bash\necho $$ > "$1"\nsleep 30\n' > "$TMP/child.sh"; chmod +x "$TMP/child.sh"
+  nl_perl_timeout 60 bash "$TMP/child.sh" "$TMP/pid" & local p=$! rc=0 i
+  for i in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$TMP/pid" ]] && break; sleep 0.5; done
+  kill -TERM "$p"; wait "$p" || rc=$?
+  eq "$rc" 143 "exit 128+TERM"
+  sleep 0.5
+  kill -0 "$(cat "$TMP/pid")" 2>/dev/null && { kill -KILL "$(cat "$TMP/pid")"; fail "child survived the signal"; }
+  return 0
+}
+test_perl_path_fails_fast_on_prompts() {
+  command -v perl >/dev/null || return 0
+  mkdir -p "$TMP/bin"; printf '#!/usr/bin/env bash\n[[ "$1" == config ]] && exit 1\necho "$GIT_TERMINAL_PROMPT|${GIT_SSH_COMMAND:-}"\n' > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
+  # Hide `timeout` so nl_git takes the perl path.
+  timeout() { return 127; }; command() { [[ "$1 $2" == "-v timeout" ]] && return 1; builtin command "$@"; }
+  eq "$(PATH="$TMP/bin:$PATH" nl_git x)" "0|ssh -o BatchMode=yes" "default"
+  eq "$(GIT_SSH_COMMAND=mine PATH="$TMP/bin:$PATH" nl_git x)" "0|mine" "user's ssh command kept"
+  unset -f command timeout
+}
 test_times_out() {
   mkdir -p "$TMP/bin"; printf '#!/usr/bin/env bash\nsleep 30\n' > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
   local rc=0 start=$SECONDS
