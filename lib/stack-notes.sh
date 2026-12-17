@@ -49,6 +49,7 @@ notes_dir="$repo/docs/stack-notes"
 # owner/name for the PR lookups; empty on failure, which makes every lookup fail
 # and so keeps every stack.
 slug="$(gh_slug "$repo" 2>/dev/null)" || slug=""
+[[ -n "$slug" ]] || echo "warn: can't read the GitHub repo slug for $repo, so every stack will be kept"
 
 # Stacks with an open task in a local TASKS.md, under any unchecked glyph.
 if [[ -z "$remote_dir" && -f "$repo/TASKS.md" ]]; then

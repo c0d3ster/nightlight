@@ -10,7 +10,7 @@ env_get() {
       for f in "$dir/.env.local" "$dir"/.env.*.local "$dir"/.env.* "$dir/.env"; do
         [[ -f $f ]] || continue
         case $f in *.example|*.sample|*.template|*.dist) continue ;; esac
-        ig=1; git -C "$dir" check-ignore -q "$f" 2>/dev/null && ig=0
+        ig=1; (cd "$dir" 2>/dev/null && git check-ignore -q "${f##*/}" 2>/dev/null) && ig=0
         [[ $ig == "$pass" ]] || continue
         v="$(sed -n "s/^$var=//p" "$f" | head -n1 | tr -d "\r\"'")"
         [[ -n $v ]] || continue
