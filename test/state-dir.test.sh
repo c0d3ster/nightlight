@@ -97,15 +97,30 @@ test_linear_key_from_the_state_dir() {
   has "$(cat "$TMP/e")" "not gitignored" "still warns in a git repo"
 }
 test_linear_key_check() {
-  local out; mkdir -p "$TMP/app" "$TMP/state"
-  out="$(bash "$NL/lib/linear-key.sh" "$TMP/app")" && fail "no key fails"
+  local out copy="$TMP/install/nightlight"; mkdir -p "$TMP/app" "$TMP/state"
+  copy_nightlight "$copy" # a clean copy: the real checkout may hold old state
+  out="$(bash "$copy/lib/linear-key.sh" "$TMP/app")" && fail "no key fails"
   has "$out" "linear.app/settings/account/security" "says where to create one"
   has "$out" "$(nl_abspath "$TMP/state")/.env" "and where to put it"
-  has "$(load_task_source_linear_missing)" "Security & Access" "load_task_source prints the same help"
+  has "$(load_task_source_linear_missing)" "LINEAR_API_KEY not found" "load_task_source prints the help"
   echo 'LINEAR_API_KEY=lin_api_secret' > "$TMP/state/.env"
   out="$(bash "$NL/lib/linear-key.sh" "$TMP/app" 2>&1)" || fail "a key in the state dir passes"
   eq "$out" "LINEAR_API_KEY found"
   lacks "$out" "lin_api_secret" "never prints the key"
+}
+test_linear_key_help_moves_old_state_first() {
+  local copy="$TMP/install/nightlight" out; mkdir -p "$TMP/app" "$TMP/state"
+  copy_nightlight "$copy"; rm -rf "$copy/.env" "$copy/logs" "$copy/stats"
+  out="$(bash "$copy/lib/linear-key.sh" "$TMP/app")" && fail "no key fails"
+  lacks "$out" "mv " "nothing old, no move advice"
+  echo 'PROJECT_REPOS_DIR=x' > "$copy/.env"
+  out="$(bash "$copy/lib/linear-key.sh" "$TMP/app")" && fail "no key fails"
+  has "$out" "mv " "old .env in the checkout: move it first"
+  has "$out" "$(nl_abspath "$copy")/.env" "names the old file"
+  lacks "$out" "PROJECT_REPOS_DIR" "never prints its content"
+  echo 'X=1' > "$TMP/state/.env"
+  out="$(bash "$copy/lib/linear-key.sh" "$TMP/app")" && fail "no key fails"
+  lacks "$out" "mv " "state .env exists, plain help"
 }
 load_task_source_linear_missing() {
   mkdir -p "$TMP/meta/docs"; echo '{"taskSource": "linear", "linear": {"teamId": "ENG"}}' > "$TMP/meta/docs/nightlight-meta.json"
