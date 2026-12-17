@@ -21,8 +21,11 @@ test_run_from_a_read_only_copy() {
 
   out="$(bash "$copy/overnight.sh" "$app" 2>&1 < /dev/null)" || fail "run failed: ${out: -600}"
   eq "$(grep -c call "$GH_STUB_DIR/claude-calls")" 2 "the task and housekeeping ran"
-  local rules; rules="$(nl_abspath "$copy")/rules/overnight.md"
-  eq "$(cat "$GH_STUB_DIR/claude-rules")" "$rules"$'\n'"$rules" "both sessions got the rules file"
+  local sum; sum="$(cksum < "$copy/rules/overnight.md")"
+  eq "$(cat "$GH_STUB_DIR/claude-rules-sum")" "$sum"$'\n'"$sum" "both sessions got the rules' content"
+  local rules_path; while read -r rules_path; do
+    [[ ! -e "$rules_path" ]] || fail "temp rules copy left behind: $rules_path"
+  done < "$GH_STUB_DIR/claude-rules"
   lacks "$out" "could not pull" "no pull outside a checkout"
   eq "$(snapshot "$copy")" "$before" "nothing written in the copy"
 

@@ -6,7 +6,7 @@
 cat > /dev/null
 echo call >> "$GH_STUB_DIR/claude-calls"
 while [[ $# -gt 0 ]]; do
-  [[ "$1" != --append-system-prompt-file ]] || echo "$2" >> "$GH_STUB_DIR/claude-rules"
+  [[ "$1" != --append-system-prompt-file ]] || { echo "$2" >> "$GH_STUB_DIR/claude-rules"; cksum < "$2" >> "$GH_STUB_DIR/claude-rules-sum"; }
   shift
 done
 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"TASK_RESULT: #1 status=done branch=none pr=none note=\"stub\""}]}}'
