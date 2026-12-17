@@ -39,6 +39,16 @@ test_chains_are_checked_per_part() {
   asks Bash '(git merge other)'
   allowed Bash 'npm test && git status'
 }
+test_multiline_and_long_commands() {
+  asks Bash $'git commit -m "line1\nline2" --no-verify'
+  asks Bash $'git push \\\n origin main'
+  asks Bash $'git push origin \\\n --force feat/x'
+  asks Bash $'gh api \\\n -X DELETE repos/a/b/git/refs/heads/x'
+  asks Bash $'git -C /r \\\n merge other'
+  local long; long="$(printf "a push commit %.0s" $(seq 1 1500))"
+  allowed Bash "git -C /r log --format=\"$long\""
+  asks Bash "git -C /r log --format=\"$long\" --no-verify"
+}
 test_prefix_rules() {
   asks Bash 'rm -rf build' 'Bash(rm -rf:*)'
   allowed Bash 'rm build/out.txt'

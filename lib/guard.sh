@@ -25,9 +25,18 @@ cd "${BASH_SOURCE[0]%/*}/.." && jq -c --slurpfile settings .claude/settings.json
   # The text between "<tool>(" and the closing ")", for that tool'"'"'s rules.
   def patterns($tool): .[] | select(startswith($tool + "(") and endswith(")"))
     | {rule: ., glob: .[($tool | length) + 1:-1]};
-  # A rule glob as a regex. A trailing ":*" means "starts with".
-  def regex: sub(":\\*$"; "*") | gsub("(?<c>[^A-Za-z0-9_* /-])"; "\\\(.c)") | gsub("\\*"; ".*") | "\\A\(.)\\z";
-  def hit($tool; $texts): first(patterns($tool) | (.glob | regex) as $re | select(any($texts[]; test($re; "s"))) | .rule);
+  # Glob match without regex backtracking (long commands, newlines): split on "*",
+  # the first piece anchors at the start, the last at the end, the rest occur in
+  # order between them. A trailing ":*" means "starts with".
+  def globmatch($t): sub(":\\*$"; "*") | split("*") as $p
+    | if ($p | length) == 1 then $t == $p[0]
+      else $p[0] as $first | $p[-1] as $last
+        | ($t | startswith($first)) and ($t[($first | length):] | . as $rest
+          | reduce $p[1:-1][] as $m ($rest; if . == null or $m == "" then .
+              else split($m) | if length < 2 then null else .[1:] | join($m) end end)
+          | . != null and endswith($last))
+      end;
+  def hit($tool; $texts): first(patterns($tool) | . as $r | select(any($texts[]; . as $t | $r.glob | globmatch($t))) | .rule);
 
   ($settings[0].permissions.deny // []) as $deny
   | if ($deny | length) == 0 then error("no deny rules in .claude/settings.json") else . end
