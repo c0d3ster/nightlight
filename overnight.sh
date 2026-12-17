@@ -59,7 +59,10 @@ source lib/git.sh
 # The C:/ form on Windows: prompts name nightlight's scripts by this path, and
 # Claude Code's path checks reject /c/ paths.
 NL="$(nl_abspath .)"
-NL_RULES="$(nl_rules_file)"
+# A copy outside the checkout: task branches get checked out under it, and one
+# cut before the rules existed would otherwise drop them mid-run.
+NL_RULES_DIR="$(mktemp -d)" || exit 1
+NL_RULES="$(nl_rules_copy "$NL_RULES_DIR")" || exit 1
 
 REPO=""
 STOP_AFTER=""
@@ -319,6 +322,7 @@ on_exit() {
     ACTIVE_REPO_PATH=""
   fi
   [[ -z "$NL_SCRATCH" ]] || rm -rf "$NL_SCRATCH"
+  [[ -z "$NL_RULES_DIR" ]] || rm -rf "$NL_RULES_DIR"
   release_lock
 }
 
