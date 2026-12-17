@@ -39,7 +39,7 @@ test_missing_tools_are_named() {
 
 test_state_dir_is_exported_absolute() {
   in_clone
-  (cd "$TMP/nl" && NIGHTLIGHT_STATE_DIR=rel NL_CALLER_PWD="$TMP" nl_state && [[ "$NIGHTLIGHT_STATE_DIR" == "$NL_STATE" && "$NL_STATE" != rel ]]) || fail "exports the resolved path"
+  (cd "$TMP/nl" && NIGHTLIGHT_STATE_DIR=rel && NL_CALLER_PWD="$TMP" && nl_state && [[ "$NIGHTLIGHT_STATE_DIR" == "$NL_STATE" && "$NL_STATE" != rel ]]) || fail "exports the resolved path"
 }
 test_notice_only_prints_a_working_mv() {
   in_clone

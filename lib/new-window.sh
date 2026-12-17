@@ -18,11 +18,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
 
 # The script the window runs: the command, then a pause showing its status.
 nl_window_script() {
-  local nl="$1" cmd="$2" state="${3:-}"
-  printf '#!/usr/bin/env bash\ncd %q || exit 1\n' "$nl"
-  # A fresh shell doesn't have this session's variables: pin the state dir.
-  [[ -z "$state" ]] || printf 'export NIGHTLIGHT_STATE_DIR=%q\n' "$state"
-  printf '%s\n' "$cmd"
+  local nl="$1" cmd="$2"
+  printf '#!/usr/bin/env bash\ncd %q || exit 1\n%s\n' "$nl" "$cmd"
   printf 'status=$?\nrm -f -- "$0"\necho\necho "exited ($status). Press Enter to close."\nread -r _\n'
 }
 
@@ -34,7 +31,9 @@ nl_open_window() {
   # of moving an older clone's logs/ in (nl_state's notice).
   state="$(nl_state_dir)" || return 1
   script="$state/new-window-$(date +%Y%m%d-%H%M%S)-$$.sh"
-  nl_window_script "$nl" "$cmd" "$state" > "$script"
+  # A fresh shell doesn't have this session's variables: pin the state dir.
+  cmd="$(printf 'export NIGHTLIGHT_STATE_DIR=%q' "$state")"$'\n'"$cmd"
+  nl_window_script "$nl" "$cmd" > "$script"
 
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)

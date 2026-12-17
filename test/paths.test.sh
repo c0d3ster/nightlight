@@ -33,30 +33,6 @@ test_missing_repo_fails() {
   local err; err="$(nl_resolve_repo nope 2>&1)" && fail "should fail"
   has "$err" "can't find repo 'nope'"
 }
-# A plugin install folder is named for its version: that name isn't a repo.
-test_an_install_folders_name_isnt_a_repo() {
-  mkdir -p "$TMP/cache/1.0.0" "$TMP/work/1.0.0" && cp -r "$NL/lib" "$TMP/cache/1.0.0/"
-  eq "$(NL_CALLER_PWD="$TMP/work" PROJECT_REPOS_DIR="" bash -c "source '$TMP/cache/1.0.0/lib/paths.sh'; nl_resolve_repo 1.0.0")" "$(native "$TMP/work/1.0.0")"
-}
-# repos: <path>... as git checkouts under $TMP/r (a .git dir is enough).
-repos() { local p; for p; do mkdir -p "$TMP/r/$p/.git"; done; }
-test_find_repos_walks_down_and_stops_at_a_repo() {
-  repos a b/c b/d/e deep/1/2/3/4/f a/vendor/inner
-  mkdir -p "$TMP/r/.hidden/x/.git" "$TMP/r/n/node_modules/y/.git" "$TMP/r/plain"
-  ln -s "$TMP/r/a" "$TMP/r/link"
-  eq "$(nl_find_repos "$TMP/r")" "$(printf '%s\n' "$(native "$TMP/r")"/{a,b/c,b/d/e})" "depth 4, no repo inside a repo, no hidden, node_modules or links"
-  eq "$(NIGHTLIGHT_SCAN_DEPTH=6 nl_find_repos "$TMP/r" | grep -c deep)" 1 "NIGHTLIGHT_SCAN_DEPTH"
-  eq "$(nl_find_repos "$TMP/r/b/c")" "$(native "$TMP/r/b/c")" "a repo as the root is just that repo"
-  eq "$(nl_find_repos "$TMP/r/plain")" "" "no repos"
-}
-test_repos_root() {
-  mkdir -p "$TMP/docs" "$TMP/home" "$TMP/repos"
-  eq "$(NL_CALLER_PWD="$TMP/docs" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/docs")" "the caller's folder wins"
-  eq "$(NL_CALLER_PWD="$NL/lib" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/repos")" "from nightlight's folder: PROJECT_REPOS_DIR"
-  eq "$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/repos")" "from home: PROJECT_REPOS_DIR"
-  local err; err="$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="" nl_repos_root 2>&1)" && fail "home with nothing set fails"
-  has "$err" "no repo given"
-}
 test_unset_repos_dir_isnt_the_filesystem_root() {
   mkdir -p "$TMP/work/here/sub"
   eq "$(PROJECT_REPOS_DIR="" NL_CALLER_PWD="$TMP/work/here" nl_resolve_repo sub)" "$(native "$TMP/work/here/sub")"
@@ -92,6 +68,30 @@ test_repo_key_disambiguates_only_on_a_collision() {
   eq "$(nl_repo_key "$TMP/s" "$TMP/personal/api")" api "a moved or removed owner frees the name"
 }
 
+# A plugin install folder is named for its version: that name isn't a repo.
+test_an_install_folders_name_isnt_a_repo() {
+  mkdir -p "$TMP/cache/1.0.0" "$TMP/work/1.0.0" && cp -r "$NL/lib" "$TMP/cache/1.0.0/"
+  eq "$(NL_CALLER_PWD="$TMP/work" PROJECT_REPOS_DIR="" bash -c "source '$TMP/cache/1.0.0/lib/paths.sh'; nl_resolve_repo 1.0.0")" "$(native "$TMP/work/1.0.0")"
+}
+# repos: <path>... as git checkouts under $TMP/r (a .git dir is enough).
+repos() { local p; for p; do mkdir -p "$TMP/r/$p/.git"; done; }
+test_find_repos_walks_down_and_stops_at_a_repo() {
+  repos a b/c b/d/e deep/1/2/3/4/f a/vendor/inner
+  mkdir -p "$TMP/r/.hidden/x/.git" "$TMP/r/n/node_modules/y/.git" "$TMP/r/plain"
+  ln -s "$TMP/r/a" "$TMP/r/link"
+  eq "$(nl_find_repos "$TMP/r")" "$(printf '%s\n' "$(native "$TMP/r")"/{a,b/c,b/d/e})" "depth 4, no repo inside a repo, no hidden, node_modules or links"
+  eq "$(NIGHTLIGHT_SCAN_DEPTH=6 nl_find_repos "$TMP/r" | grep -c deep)" 1 "NIGHTLIGHT_SCAN_DEPTH"
+  eq "$(nl_find_repos "$TMP/r/b/c")" "$(native "$TMP/r/b/c")" "a repo as the root is just that repo"
+  eq "$(nl_find_repos "$TMP/r/plain")" "" "no repos"
+}
+test_repos_root() {
+  mkdir -p "$TMP/docs" "$TMP/home" "$TMP/repos"
+  eq "$(NL_CALLER_PWD="$TMP/docs" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/docs")" "the caller's folder wins"
+  eq "$(NL_CALLER_PWD="$NL/lib" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/repos")" "from nightlight's folder: PROJECT_REPOS_DIR"
+  eq "$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="$TMP/repos" nl_repos_root)" "$(native "$TMP/repos")" "from home: PROJECT_REPOS_DIR"
+  local err; err="$(HOME="$TMP/home" NL_CALLER_PWD="$TMP/home" PROJECT_REPOS_DIR="" nl_repos_root 2>&1)" && fail "home with nothing set fails"
+  has "$err" "no repo given"
+}
 test_scripts_use_the_helpers() {
   local f
   for f in plan.sh discover.sh migrate.sh tidy.sh overnight.sh; do
