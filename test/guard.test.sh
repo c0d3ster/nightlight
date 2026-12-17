@@ -118,6 +118,14 @@ test_hooks_cover_every_deny_rule() {
     esac
   done < <(jq -r '.permissions.deny[]' "$NL/.claude/settings.json" | tr -d '\r')
 }
+# The server name is the user's, so the matcher takes either case, as the guard does.
+test_hook_matcher_ignores_server_name_case() {
+  local matcher
+  matcher="$(sed -n 's/^ *- matcher: "\(mcp__.*\)"$/\1/p' "$NL/.claude/skills/overnight/SKILL.md")"
+  [[ "mcp__Linear__delete_comment" =~ ^($matcher)$ ]] || fail "Linear is not matched"
+  [[ "mcp__Playwright__browser_file_upload" =~ ^($matcher)$ ]] || fail "Playwright is not matched"
+  [[ "mcp__linear__delete_comment" =~ ^($matcher)$ ]] || fail "linear is not matched"
+}
 # The agents only read, and a plugin would ignore their frontmatter hooks.
 test_agents_register_no_hooks() {
   local f
