@@ -9,7 +9,7 @@ It's plain bash with no dependencies, dashboard or daemon. It reaches into a tar
 ## How it works
 
 - `overnight.sh` runs one fresh `claude -p` session per open task, plus one for housekeeping at the end. Tasks share no memory, so a task's cost is bounded by its own work.
-- Sessions launch from this repo, so its `.claude/settings.json` (permissions) applies to every target repo. The workflow rules are in `rules/overnight.md`, which every session gets in its system prompt. The target's own `CLAUDE.md` supplies its conventions, and is never edited.
+- Sessions launch from this repo, so its `.claude/settings.json` (permissions) applies to every target repo. The workflow rules are in `rules/overnight.md`, which `overnight.sh` passes to every session it starts as a system prompt addition. Other commands (plan, discover, migrate, tidy, prd) don't get it, so the skills carry the rules they depend on. The target's own `CLAUDE.md` supplies its conventions, and is never edited.
 - Each task gets its own `overnight/<date>/*` branch and PR. Tasks in the same `[stack: <name>]` chain onto each other and pass context forward through stack notes. A later task sees only the latest entry.
 - Each task ends with a `TASK_RESULT` line. Housekeeping checks those against the real branch and PR state, then updates the task list.
 

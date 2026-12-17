@@ -176,7 +176,19 @@ test_every_session_gets_the_rules_file() {
   sessions="$(grep -E '(^|[|;&(])[[:space:]]*claude[[:space:]]+-' <<< "$joined")"
   [[ -n "$sessions" ]] || fail "found no claude call"
   eq "$(grep -vF -e '--append-system-prompt-file "$NL_RULES"' <<< "$sessions")" "" "claude call without the rules file"
-  has "$joined" 'NL_RULES="$(nl_rules_file)"'
+  has "$joined" 'NL_RULES="$(nl_rules_copy "$NL_RULES_DIR")"'
+  has "$joined" 'rm -rf "$NL_RULES_DIR"' "cleaned up on exit"
+}
+test_rules_copy_survives_checkouts() {
+  source "$NL/lib/paths.sh"
+  local copy; copy="$(nl_rules_copy "$TMP")" || fail "copy"
+  [[ "$copy" != "$NL/rules/"* ]] || fail "copy is inside the checkout: $copy"
+  eq "$(cat "$copy")" "$(cat "$NL/rules/overnight.md")" "same content"
+  # A checkout that lacks the rules: the copy is still there.
+  local repo="$TMP/clone"; mkdir -p "$repo/rules"; echo x > "$repo/rules/overnight.md"
+  (cd "$repo" && git init -q && git add . && git -c user.email=a@b -c user.name=n commit -qm c && git checkout -q -b old && git rm -q -r rules && git -c user.email=a@b -c user.name=n commit -qm d) || fail "fixture"
+  [[ ! -e "$repo/rules/overnight.md" ]] || fail "fixture still has rules"
+  [[ -s "$copy" ]] || fail "copy gone"
 }
 # The rules are in the system prompt: only the target repo's CLAUDE.md is named.
 test_no_prompt_names_nightlights_claude_md() {

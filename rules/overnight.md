@@ -6,7 +6,11 @@
 
 - The working directory is nightlight's own folder, a clone or an installed copy. The target repo is attached via --add-dir. When nightlight is its own target (dogfooding), both are the same folder.
 - NEVER commit to, branch in, or modify nightlight itself during a session, unless it IS the target repo for that run. In that case, treat it exactly like any other target repo: everything below (branching, PRs, TASKS.md maintenance, etc.) applies to it normally. Otherwise, all code work, branches, commits, and PRs happen in the separate added target repo (use its path explicitly for git operations).
-- The target repo's own CLAUDE.md defines that repo's code conventions and test/lint commands. Follow it for all code written there. Never modify the target repo's CLAUDE.md.
+- The target repo's own CLAUDE.md defines that repo's code conventions and test/lint commands. Follow it for all code written there. Never modify the target repo's CLAUDE.md or nightlight's `rules/overnight.md`, unless the task explicitly asks for a change to them.
+
+### Subagents
+
+- A subagent you start does not get these rules. Quote the ones it needs in its prompt (branching, backticked task numbers, never modifying CLAUDE.md or `rules/overnight.md`).
 
 ### Execution model
 

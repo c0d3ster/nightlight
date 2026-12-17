@@ -13,4 +13,4 @@ This repo is tooling for unattended overnight sessions against target repos. Whe
 
 ## Overnight Agent Workflow
 
-The rules for overnight sessions (branching, PRs, quality gates, task sources, housekeeping) are in `rules/overnight.md`. `overnight.sh` passes that file to every session it starts, so edit them there, not here. Read it before changing the runner, its prompts or the skills.
+The rules for overnight sessions (branching, PRs, quality gates, task sources, housekeeping) are in `rules/overnight.md`. `overnight.sh` passes that file to every session it starts (other commands do not, so skills state the rules they rely on); edit them there, not here. Read it before changing the runner, its prompts or the skills.

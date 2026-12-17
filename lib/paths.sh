@@ -27,6 +27,14 @@ nl_rules_file() {
   printf '%s\n' "$f"
 }
 
+# nl_rules_copy <dir>: copies the rules to <dir>/overnight.md and prints that
+# absolute path. A run passes the copy to every session, so checking out another
+# branch (a stack base cut before the rules existed) can't remove or change them.
+nl_rules_copy() {
+  local src; src="$(nl_rules_file)" || return 1
+  cp "$src" "$1/overnight.md" && nl_abspath "$1" | sed 's|$|/overnight.md|'
+}
+
 # nl_pull: gets the latest nightlight, run from its folder. Only a clone pulls:
 # checking for its own .git (a file in a worktree) also skips an install folder
 # that happens to sit inside some other repo.
