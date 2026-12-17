@@ -92,11 +92,12 @@ The interactive scripts (`plan.sh`, `discover.sh` and so on) already do this, an
 `version` in `.claude-plugin/plugin.json` is semver, and it's the only place the version is set. Installed copies update only when it changes.
 
 1. Bump `version` in a PR and merge it. This repo's marketplace reads `main`, so its users can update from here on.
-2. Tag that commit on `main`, push the tag, and fast-forward `release` to it. Anthropic's directory tracks `release`, not `main`.
+2. Tag the bump commit itself (not the tip of `main`, which may have moved on), push the tag, and fast-forward `release` to it. Anthropic's directory tracks `release`, not `main`.
 
    ```bash
    git checkout main && git pull
-   git tag v1.2.3
+   git log --oneline -- .claude-plugin/plugin.json   # the top entry is the bump commit
+   git tag v1.2.3 <bump-commit-sha>
    git push origin v1.2.3
    git push origin 'v1.2.3^{commit}:refs/heads/release'
    ```
