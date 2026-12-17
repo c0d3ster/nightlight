@@ -49,7 +49,7 @@ test_perl_path_fails_fast_on_prompts() {
   unset -f command timeout
 }
 test_times_out() {
-  mkdir -p "$TMP/bin"; printf '#!/usr/bin/env bash\nsleep 30\n' > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
+  mkdir -p "$TMP/bin"; printf '#!/usr/bin/env bash\n[[ "$1" == config ]] && exit 1\nsleep 30\n' > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
   local rc=0 start=$SECONDS
   PATH="$TMP/bin:$PATH" NL_GIT_TIMEOUT=1 nl_git show-ref --verify --quiet refs/heads/x 2>"$TMP/err" || rc=$?
   eq "$rc" 124 "timeout exit code"
