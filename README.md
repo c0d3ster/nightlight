@@ -96,7 +96,7 @@ The interactive scripts (`plan.sh`, `discover.sh` and so on) already do this, an
 
    ```bash
    git checkout main && git pull
-   git log --oneline -- .claude-plugin/plugin.json   # the top entry is the bump commit
+   git log -1 --format=%H -S'"version": "1.2.3"' -- .claude-plugin/plugin.json   # the bump commit
    git tag v1.2.3 <bump-commit-sha>
    git push origin v1.2.3
    git push origin 'v1.2.3^{commit}:refs/heads/release'
