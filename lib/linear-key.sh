@@ -8,8 +8,23 @@
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
 
-# nl_linear_key_help <repo> <state-dir>: what to do about a missing key.
+# nl_linear_key_help <repo> <state-dir>: what to do about a missing key. While
+# the state dir has no .env and nightlight's own folder still has an .env, logs/
+# or stats/ from an older version, it says to move those first: a new .env there
+# would count as proof they were moved, and drop their settings. Existence only,
+# never content.
 nl_linear_key_help() {
+  local root old=() f
+  root="$(nl_abspath "$(dirname "${BASH_SOURCE[0]}")/..")"
+  if [[ ! -f "$2/.env" ]]; then
+    for f in .env logs stats; do [[ ! -e "$root/$f" ]] || old+=("$root/$f"); done
+  fi
+  if (( ${#old[@]} )); then
+    echo "error: LINEAR_API_KEY not found, and nightlight's state still lives in its old folder."
+    echo "Move it to $2 first, so its settings are kept (then add the key to $2/.env):"
+    echo "  mv$(printf ' %q' "${old[@]}" "$2/")"
+    return 0
+  fi
   cat <<EOF
 error: LINEAR_API_KEY not found in the env files of $1 or $2.
 Create a personal API key in Linear under Settings > Account > Security & Access
