@@ -10,8 +10,9 @@ cmd="${1:-}"
 case "$cmd" in
   overnight|plan|discover|prd|migrate|tidy|stats|nightlight)
     shift
-    # A relative repo argument means the caller's folder (lib/paths.sh).
-    NL_CALLER_PWD="$PWD" exec bash "$root/$cmd.sh" "$@" ;;
+    # Each script takes the caller's folder from $PWD itself (lib/paths.sh); an inherited value would be stale.
+    unset NL_CALLER_PWD
+    exec bash "$root/$cmd.sh" "$@" ;;
 esac
 [[ -z "$cmd" ]] || echo "error: unknown command '$cmd'" >&2
 echo "usage: nightlight <overnight|plan|discover|prd|migrate|tidy|stats|nightlight> [args]" >&2

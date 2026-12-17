@@ -4,12 +4,12 @@
 source "$(dirname "$0")/helpers.sh"
 
 # fake_install <dir> <label>: an install folder whose scripts print the label,
-# their name, NL_CALLER_PWD and each arg.
+# their name, $PWD and each arg.
 fake_install() {
   local s
   mkdir -p "$1/cli" && cp "$NL/cli/nightlight" "$1/cli/"
   for s in overnight plan discover prd migrate tidy stats nightlight; do
-    printf '#!/usr/bin/env bash\nprintf "%%s|" %q %q "$NL_CALLER_PWD" "$@"\n' "$2" "$s" > "$1/$s.sh"
+    printf '#!/usr/bin/env bash\nprintf "%%s|" %q %q "$PWD" "$@"\n' "$2" "$s" > "$1/$s.sh"
   done
 }
 
@@ -38,6 +38,11 @@ test_dispatch() {
     eq "$(bash "$TMP/nl/cli/nightlight" "$s" app --x "two words" '')" "v1|$s|$PWD|app|--x|two words||" "$s"
   done
 }
+test_dispatch_drops_an_inherited_caller_dir() {
+  fake_install "$TMP/nl" v1; mkdir -p "$TMP/work"; cd "$TMP/work" || return
+  echo 'echo "[${NL_CALLER_PWD-unset}]"' > "$TMP/nl/stats.sh"
+  eq "$(NL_CALLER_PWD=/stale bash "$TMP/nl/cli/nightlight" stats)" "[unset]"
+}
 test_exit_status_passes_through() {
   fake_install "$TMP/nl" v1; echo 'exit 7' > "$TMP/nl/stats.sh"
   bash "$TMP/nl/cli/nightlight" stats; eq "$?" 7
@@ -64,6 +69,20 @@ test_shim_picks_the_enabled_copy() {
   has "$(shim stats)" 'market|stats|' "a disabled copy is skipped"
   plugins "$(plugin nightlight@nightlight true "$TMP/market" "$(jq -cn --arg d "$TMP/folder" '{readFromFolder: $d}')")"
   has "$(shim stats)" 'folder|stats|' "a plugin loaded in place from its marketplace folder"
+}
+test_shim_skips_other_projects_installs() {
+  setup_shim; fake_install "$TMP/old" old; fake_install "$TMP/new" new
+  local here; here="$(cd "$TMP/work dir" && pwd)"
+  plugins "$(plugin nightlight@nightlight true "$TMP/old" '{"scope":"project","projectPath":"/elsewhere/repoA","lastUpdated":"2026-12-30T00:00:00Z"}')" \
+    "$(plugin nightlight@nightlight true "$TMP/new" '{"lastUpdated":"2026-01-01T00:00:00Z"}')"
+  has "$(shim stats)" 'new|stats|' "another project's install loses"
+  plugins "$(plugin nightlight@nightlight true "$TMP/old" "$(jq -cn --arg p "$here" '{scope:"project",projectPath:$p,lastUpdated:"2026-12-30T00:00:00Z"}')")" \
+    "$(plugin nightlight@nightlight true "$TMP/new" '{"lastUpdated":"2026-01-01T00:00:00Z"}')"
+  has "$(shim stats)" 'old|stats|' "this project's install counts, newest first"
+  local win; win="$(printf '%s' "$here" | sed -E 's|^/([a-z])/|\U\1:\\|; s|/|\\|g')"
+  [[ "$win" == [A-Z]:* ]] || return 0 # not a drive-letter path here (Linux, macOS)
+  plugins "$(plugin nightlight@nightlight true "$TMP/old" "$(jq -cn --arg p "$win" '{scope:"local",projectPath:$p}')")"
+  has "$(shim stats)" 'old|stats|' "a C:\\ form of the project path matches"
 }
 test_shim_without_a_plugin() {
   local err; setup_shim
