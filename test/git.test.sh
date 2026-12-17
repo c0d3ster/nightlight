@@ -23,11 +23,19 @@ test_perl_forwards_signal() {
   command -v perl >/dev/null || return 0
   case "$OSTYPE" in msys*|cygwin*) return 0 ;; esac # no process-group signals there; macOS is the target
   printf '#!/usr/bin/env bash\necho $$ > "$1"\nsleep 30\n' > "$TMP/child.sh"; chmod +x "$TMP/child.sh"
-  nl_perl_timeout 60 bash "$TMP/child.sh" "$TMP/pid" & local p=$! rc=0 i
+  # Signal the whole group, as Ctrl+C and lib/detach.sh's kill do. The wrapper
+  # survives TERM (a trap, reset on exec) so perl's own status lands in a file.
+  local i p
+  set -m
+  NL="$NL" TMP="$TMP" bash -c 'trap : TERM; source "$NL/lib/git.sh"; nl_perl_timeout 60 bash "$TMP/child.sh" "$TMP/pid"; echo $? > "$TMP/rc"' &
+  p=$!
+  set +m
   for i in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$TMP/pid" ]] && break; sleep 0.5; done
-  kill -TERM "$p"; wait "$p" || rc=$?
-  eq "$rc" 143 "exit 128+TERM"
-  sleep 0.5
+  kill -TERM -- "-$p"
+  for i in 1 2 3 4 5 6 7 8 9 10; do [[ -s "$TMP/rc" ]] && break; sleep 0.5; done
+  wait "$p" 2>/dev/null
+  eq "$(cat "$TMP/rc")" 143 "exit 128+TERM"
+  for i in 1 2 3 4 5 6; do kill -0 "$(cat "$TMP/pid")" 2>/dev/null || break; sleep 0.5; done
   kill -0 "$(cat "$TMP/pid")" 2>/dev/null && { kill -KILL "$(cat "$TMP/pid")"; fail "child survived the signal"; }
   return 0
 }
