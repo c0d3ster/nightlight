@@ -26,7 +26,7 @@ test_prd_contract() {
 
 # References use /nightlight:<skill> and `nightlight:<agent>`, since a bare name
 # can belong to another skill. Paths (/nightlight/lib, /overnight.sh) are fine.
-BARE='(^|[^:A-Za-z0-9_-])/<skill>|(^|[^:A-Za-z0-9_-])/(nightlight|plan-tasks|discover-tasks|migrate-tasks|tidy-issues|write-prd|review-prs|housekeeping|overnight)([^A-Za-z0-9.:/_-]|[.:]([^A-Za-z<]|$)|$)|`(task-scout|task-investigator|pr-fixer)`'
+BARE='(^|[^:A-Za-z0-9_-])/(nightlight|plan-tasks|discover-tasks|migrate-tasks|tidy-issues|write-prd|review-prs|housekeeping|overnight)([^A-Za-z0-9.:/_-]|[.:]([^A-Za-z]|$)|$)|`(task-scout|task-investigator|pr-fixer)`'
 NAMED_FILES=(*.sh lib/*.sh README.md CLAUDE.md .claude/skills/*/SKILL.md .claude/agents/*.md)
 test_no_bare_names() {
   eq "$(grep -nE "$BARE" "${NAMED_FILES[@]}" | grep -vE '^README\.md:[0-9]+:The bare names still work')" "" "bare skill or agent names"
@@ -34,11 +34,24 @@ test_no_bare_names() {
 }
 test_bare_name_pattern() {
   local s
-  for s in '/plan-tasks' 'Run `/<skill>`' 'run /nightlight.' '`/overnight [repo]`' '(/write-prd)' 'a `pr-fixer` fixes'; do
+  for s in '/plan-tasks' 'run /nightlight.' '`/overnight [repo]`' '(/write-prd)' 'a `pr-fixer` fixes'; do
     grep -qE "$BARE" <<< "$s" || fail "missed: $s"
   done
-  for s in '/nightlight:plan-tasks' '`nightlight:pr-fixer`' './overnight.sh x' '/nightlight/lib' '<nl>/.claude/skills/<skill>/SKILL.md' 'Run `/nightlight:<skill>`' 'docs/nightlight-meta.json' 'name: pr-fixer'; do
+  for s in '/nightlight:plan-tasks' '`nightlight:pr-fixer`' './overnight.sh x' '/nightlight/lib' 'docs/nightlight-meta.json' 'name: pr-fixer'; do
     ! grep -qE "$BARE" <<< "$s" || fail "false hit: $s"
+  done
+}
+
+# A placeholder like /<skill> must carry the /nightlight: prefix too.
+PLACEHOLDER='(^|[^:A-Za-z0-9_-])/<skill>'
+test_no_bare_placeholder() {
+  local s
+  eq "$(grep -nE "$PLACEHOLDER" "${NAMED_FILES[@]}")" "" "bare /<skill> placeholder"
+  for s in 'Run `/<skill>`' '(/<skill>)'; do
+    grep -qE "$PLACEHOLDER" <<< "$s" || fail "missed: $s"
+  done
+  for s in '/nightlight:<skill>' '<nl>/.claude/skills/<skill>/SKILL.md'; do
+    ! grep -qE "$PLACEHOLDER" <<< "$s" || fail "false hit: $s"
   done
 }
 
