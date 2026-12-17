@@ -9,8 +9,8 @@
 #
 # Linux and macOS: a background process in its own process group, output in
 # logs/<repo>/<date>/detached-<time>.log in the state dir. Waits until the run
-# has the repo's lock or has ended, so a refused start is reported here and not
-# just in the log. NL_DETACH_WAIT caps that wait in seconds (default 20).
+# has the repo's lock and is dispatching, or has ended, so a refused start is
+# reported here and not just in the log. NL_DETACH_WAIT caps that wait in seconds (default 20).
 # Windows: a visible window instead (lib/new-window.sh).
 
 source "$(dirname "${BASH_SOURCE[0]}")/new-window.sh"
@@ -28,8 +28,12 @@ nl_detach() {
   log="$dir/detached-$(date +%H%M%S)-$$.log"
   mkdir -p "$dir" || return 1
 
-  # claude can refuse to start when it looks nested inside another session.
-  unset CLAUDECODE
+  # claude can refuse to start when it looks nested inside another session, and
+  # every claude -p of the run would inherit this session's identity after it is
+  # gone. Configuration and auth variables stay.
+  unset CLAUDECODE CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_SESSION_ID \
+    CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_AGENT \
+    CLAUDE_EFFORT CLAUDE_PID
   # Either way $! leads its own process group, so closing the session doesn't
   # reach the run, and one kill reaches all of it.
   if command -v setsid >/dev/null; then
@@ -42,9 +46,11 @@ nl_detach() {
     set +m
   fi
 
-  # overnight.sh prints "=== <repo> ===" once it holds the lock.
+  # overnight.sh prints "=== <repo> ===" once it holds the lock, but can still
+  # die in its git setup; "--- dispatching" means it got past that. A run with
+  # nothing to dispatch never prints it and ends by itself.
   for (( i = 0; i < ${NL_DETACH_WAIT:-20} * 2; i++ )); do
-    kill -0 "$pid" 2>/dev/null && ! grep -q '^=== ' "$log" || break
+    kill -0 "$pid" 2>/dev/null && ! grep -q '^--- dispatching' "$log" || break
     sleep 0.5
   done
 
@@ -56,11 +62,13 @@ nl_detach() {
     return "$status"
   fi
   disown "$pid" 2>/dev/null
-  errors="$(grep -A1 '^error: ' "$log")"
+  errors="$(grep -A1 -E '^error: ([^ ]+ already has an overnight run|could not acquire lock|leftover claude|[^ ]+: task source lookup failed|can.t resolve target repo)' "$log")"
   if [[ -n "$errors" ]]; then
     printf 'a repo in this run was refused, the rest goes on:\n%s\n' "$errors"
   elif ! grep -q '^=== ' "$log"; then
     echo "still starting, so the repo's lock isn't confirmed yet. Check the log."
+  elif ! grep -q '^--- dispatching' "$log"; then
+    echo "still starting: the run holds the lock but hasn't dispatched a task yet (git setup, or nothing to run). Check the log."
   fi
   echo "started detached (pid $pid)"
   echo "log: $log"

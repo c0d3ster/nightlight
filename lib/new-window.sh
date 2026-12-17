@@ -19,7 +19,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/paths.sh"
 # The script the window runs: the command, then a pause showing its status.
 nl_window_script() {
   local nl="$1" cmd="$2"
-  printf '#!/usr/bin/env bash\ncd %q || exit 1\n%s\n' "$nl" "$cmd"
+  # Ctrl+C reaches the run and this script alike. The run exits 130 and the `;`
+  # chain would go on to the next repo; the trap fires once it has, and ends it.
+  printf '#!/usr/bin/env bash\ncd %q || exit 1\n' "$nl"
+  printf '%s\n' "trap 'rm -f -- \"\$0\"; echo; echo \"interrupted. Press Enter to close.\"; read -r _; exit 130' INT"
+  printf '%s\n' "$cmd"
   printf 'status=$?\nrm -f -- "$0"\necho\necho "exited ($status). Press Enter to close."\nread -r _\n'
 }
 
