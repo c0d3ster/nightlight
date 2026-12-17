@@ -43,7 +43,7 @@ nl_settings() {
     ] | map("Bash(bash \($p)/lib/\(.))")) | add)
     | .permissions.deny += (["", "-C * "] | map("Bash(git \(.)push *--force*)", "Bash(git \(.)push -f*)", "Bash(git \(.)push * -f*)"))
     | if $self then . else .permissions.deny += ["Edit(/\($nl)/**)"] end
-    | if $state == "" then . else .permissions.deny += ["Read(/\($state)/.env)", "Read(/\($state)/.env.*)"] end
+    | if $state == "" then . else .permissions.deny += ["Read(/\($state)/.env)", "Read(/\($state)/.env.*)", "Edit(/\($state)/**)"] end
     | .enabledPlugins += {"nightlight@nightlight": false, "nightlight@synced": false}
   ' < "$nl/.claude/settings.json"
 }

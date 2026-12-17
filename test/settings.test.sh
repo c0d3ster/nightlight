@@ -41,6 +41,7 @@ test_state_dir_env_is_denied() {
   local rules; rules="$(deny_rules "$(NL_STATE="$TMP/state" nl_settings "$TMP")")"
   has "$rules" "Read(/$(cd "$TMP/state" && pwd -P)/.env)"
   has "$rules" "Read(/$(cd "$TMP/state" && pwd -P)/.env.*)"
+  has "$rules" "Edit(/$(cd "$TMP/state" && pwd -P)/**)" "no writing the .env the runner sources"
 }
 test_installed_plugin_is_off() {
   local out; out="$(nl_settings "$TMP")"
