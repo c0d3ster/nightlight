@@ -69,7 +69,7 @@ Rank from the titles and those signals. Open a task's full text (TASKS.md block,
 
    Tell me in a few lines:
    - Linux and macOS: the PID, the log path (`tail -f` follows it), and the stop command exactly as printed. It stops the whole run and releases the lock; housekeeping is skipped, and the next run catches up;
-   - Windows: logs land in `logs/<repo>/<date>/` in the state dir (`~/.config/nightlight` unless `NIGHTLIGHT_STATE_DIR` or `XDG_CONFIG_HOME` moves it), and Ctrl+C in the window stops the run;
+   - Windows: logs land in `logs/<repo>/<date>/` in the state dir (`~/.config/nightlight` unless `NIGHTLIGHT_STATE_DIR` or `XDG_CONFIG_HOME` moves it), and Ctrl+C in the window stops the run and the repos after it (the window then waits for Enter);
    - keep the machine awake;
    - the plain command line, in case I'd rather run it in a terminal of my own;
    - `/nightlight:review-prs` for the morning.

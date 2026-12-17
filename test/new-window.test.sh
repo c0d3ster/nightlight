@@ -12,6 +12,20 @@ test_window_script() {
   [[ ! -e "$TMP/w.sh" ]] || fail "script removes itself"
 }
 
+test_interrupt_ends_the_chain() {
+  local pid i
+  nl_window_script "$TMP" "sleep 1; touch $(printf '%q' "$TMP/next")" > "$TMP/w.sh"
+  set -m; bash "$TMP/w.sh" < /dev/null > "$TMP/out" 2>&1 & pid=$!; set +m
+  sleep 0.3; kill -INT "$pid"
+  wait "$pid" 2>/dev/null
+  [[ ! -e "$TMP/next" ]] || fail "the chain went on after Ctrl+C"
+  has "$(cat "$TMP/out")" "interrupted"
+  # Control: without the interrupt the chain does go on.
+  nl_window_script "$TMP" "touch $(printf '%q' "$TMP/next")" > "$TMP/w.sh"
+  bash "$TMP/w.sh" < /dev/null > /dev/null 2>&1
+  [[ -e "$TMP/next" ]] || fail "control chain didn't run"
+}
+
 test_headless_fallback() {
   mkdir -p "$TMP/bin"; printf '#!/bin/sh\necho Linux\n' > "$TMP/bin/uname"; chmod +x "$TMP/bin/uname"
   local out; out="$(PATH="$TMP/bin:$PATH" DISPLAY='' WAYLAND_DISPLAY='' nl_open_window 'echo hi')"
