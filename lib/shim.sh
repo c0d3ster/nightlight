@@ -14,16 +14,24 @@ nl_shim_text() {
   printf '#!/usr/bin/env bash\n%s\n' "$NL_SHIM_MARK"
   cat <<'SHIM'
 # Runs cli/nightlight from the enabled plugin's current folder, the directory
-# copy (nightlight@synced) first. readFromFolder is set when the plugin loads in
-# place from a local marketplace folder; installPath isn't the live copy then.
+# copy (nightlight@synced) first, then the newest install. A project or local
+# install only counts from inside its project folder. readFromFolder is set
+# when the plugin loads in place from a local marketplace folder; installPath isn't the live copy then.
 for t in claude jq; do
   command -v "$t" >/dev/null || { echo "nightlight: $t isn't on PATH" >&2; exit 1; }
 done
 list="$(claude plugin list --json </dev/null)" || { echo "nightlight: 'claude plugin list --json' failed" >&2; exit 1; }
-dirs="$(jq -r '
-  map(select(.enabled)) as $on
+dirs="$(jq -r --arg cwd "$PWD" '
+  def norm: gsub("\\\\"; "/") | sub("^(?<d>[A-Za-z]):"; "/" + (.d | ascii_downcase)) | sub("/+$"; "");
+  ($cwd | norm) as $here
+  | def here_ok: ((.projectPath // "") | norm) as $p
+      | $p == "" or $here == $p or ($here | startswith($p + "/"));
+  map(select(.enabled)
+      # a project or local install only counts inside its own folder; a missing path keeps the entry
+      | select(((.scope == "project" or .scope == "local") | not) or here_ok)) as $on
   | ("nightlight@synced", "nightlight@nightlight") as $id
-  | $on[] | select(.id == $id) | .readFromFolder // .installPath // empty
+  | ($on | map(select(.id == $id)) | sort_by(.lastUpdated // "") | reverse)[]
+  | .readFromFolder // .installPath // empty
 ' <<< "$list" | tr -d '\r')"
 while IFS= read -r dir; do
   [[ -n "$dir" && -f "$dir/cli/nightlight" ]] && exec bash "$dir/cli/nightlight" "$@" <&3 3<&-
