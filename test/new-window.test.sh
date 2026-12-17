@@ -12,6 +12,12 @@ test_window_script() {
   [[ ! -e "$TMP/w.sh" ]] || fail "script removes itself"
 }
 
+test_window_script_pins_the_state_dir() {
+  mkdir -p "$TMP/my dir"
+  nl_window_script "$TMP/my dir" 'echo "$NIGHTLIGHT_STATE_DIR"' "$TMP/a state" > "$TMP/w.sh"
+  eq "$(NIGHTLIGHT_STATE_DIR=elsewhere bash "$TMP/w.sh" < /dev/null | head -1)" "$TMP/a state" "the window uses the session's state dir"
+}
+
 test_headless_fallback() {
   mkdir -p "$TMP/bin"; printf '#!/bin/sh\necho Linux\n' > "$TMP/bin/uname"; chmod +x "$TMP/bin/uname"
   local out; out="$(PATH="$TMP/bin:$PATH" DISPLAY='' WAYLAND_DISPLAY='' nl_open_window 'echo hi')"
