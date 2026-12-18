@@ -46,6 +46,9 @@ test_wrapped_commands_are_checked() {
   asks Bash 'echo `git push --force origin x`'
   asks Bash 'bash -c "git merge other"'
   asks Bash "sh -c 'git push origin main'"
+  asks Bash 'bash -lc "git merge other"'
+  asks Bash "sh -ec 'git push origin main'"
+  allowed Bash 'bash -l script.sh'
   asks Bash 'eval git merge other'
   asks Bash 'GIT_TRACE=1 git merge other'
   asks Bash 'FOO="a b" BAR=1 git push -f origin x'
