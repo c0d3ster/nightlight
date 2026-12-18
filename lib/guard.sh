@@ -17,7 +17,7 @@
 # deny rule, nothing otherwise (the normal permission flow then decides). The
 # matching mirrors the rule text, like the settings rules themselves: a Bash
 # command is checked whole and per part, split at chains (&&, ||, ;, |, &,
-# newline), $( and backticks, and bash -c, sh -c or eval. Each part drops
+# newline), $( and backticks, and bash -c, sh -c (or a cluster like -lc) or eval. Each part drops
 # leading VAR=value assignments and env/command/exec/nohup/time/sudo, and is
 # checked again with combined short flags spelled out (-uf as -u -f). A Read
 # path is checked by its basename, an MCP tool by name (case-insensitive).
@@ -49,7 +49,7 @@ cd "${BASH_SOURCE[0]%/*}/.." && jq -c --slurpfile settings .claude/settings.json
   | first(
       if $tool == "Bash" then
         (.tool_input.command // "" | gsub("\\s--force-(with-lease|if-includes)(=\\S*)?"; "")) as $cmd
-        | ($cmd | [splits("(?<![<>&])[&](?![&>])|[&][&]|[|][|]|;|[|]|\n|[$][(]|`|\\b(?:ba|z|da)?sh\\s+-c\\s+|\\beval\\s+")]
+        | ($cmd | [splits("(?<![<>&])[&](?![&>])|[&][&]|[|][|]|;|[|]|\n|[$][(]|`|\\b(?:ba|z|da)?sh\\s+-[A-Za-z]*c[A-Za-z]*\\s+|\\beval\\s+")]
             | map(gsub("^[\\s(\"'"'"']+|[\\s)\"'"'"']+$"; "")
               | sub("^(?:(?:\\w+=(?:\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|\\S*)|env|command|exec|nohup|time|sudo)\\s+)+"; ""))) as $parts
         | ([$cmd] + $parts + ($parts | map(gsub("(?<=\\s)-(?<f>[A-Za-z][A-Za-z]+)(?=\\s|$)"; "-" + (.f | split("") | join(" -")))))
