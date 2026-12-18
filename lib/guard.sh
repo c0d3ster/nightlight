@@ -16,8 +16,11 @@
 # Reads the hook's JSON on stdin; prints an ask decision when the call matches a
 # deny rule, nothing otherwise (the normal permission flow then decides). The
 # matching mirrors the rule text, like the settings rules themselves: a Bash
-# command is checked whole and per part of a chain (&&, ||, ;, |, newline), a
-# Read path by its basename, an MCP tool by name (case-insensitive).
+# command is checked whole and per part, split at chains (&&, ||, ;, |, &,
+# newline), $( and backticks, and bash -c, sh -c or eval. Each part drops
+# leading VAR=value assignments and env/command/exec/nohup/time/sudo, and is
+# checked again with combined short flags spelled out (-uf as -u -f). A Read
+# path is checked by its basename, an MCP tool by name (case-insensitive).
 #
 # You wait for this before every call it sees, so it is a single jq and starts
 # nothing else. It also has to run in macOS's bash 3.2.
@@ -41,12 +44,16 @@ cd "${BASH_SOURCE[0]%/*}/.." && jq -c --slurpfile settings .claude/settings.json
 
   ($settings[0].permissions.deny // []) as $deny
   | if ($deny | length) == 0 then error("no deny rules in .claude/settings.json") else . end
-  | ($deny + (["", "-C * "] | map("Bash(git \(.)push *--force*)", "Bash(git \(.)push -f*)", "Bash(git \(.)push * -f*)"))) as $rules
+  | ($deny + (["", "-C * "] | map("Bash(git \(.)push *--force*)", "Bash(git \(.)push -f*)", "Bash(git \(.)push * -f*)", "Bash(git \(.)push * +*)"))) as $rules
   | (.tool_name // "") as $tool
   | first(
       if $tool == "Bash" then
         (.tool_input.command // "" | gsub("\\s--force-(with-lease|if-includes)(=\\S*)?"; "")) as $cmd
-        | ([$cmd] + ($cmd | [splits("&&|[|][|]|;|[|]|\n")] | map(gsub("^[\\s(]+|[\\s)]+$"; "")))) as $texts
+        | ($cmd | [splits("(?<![<>&])[&](?![&>])|[&][&]|[|][|]|;|[|]|\n|[$][(]|`|\\b(?:ba|z|da)?sh\\s+-c\\s+|\\beval\\s+")]
+            | map(gsub("^[\\s(\"'"'"']+|[\\s)\"'"'"']+$"; "")
+              | sub("^(?:(?:\\w+=(?:\"[^\"]*\"|'"'"'[^'"'"']*'"'"'|\\S*)|env|command|exec|nohup|time|sudo)\\s+)+"; ""))) as $parts
+        | ([$cmd] + $parts + ($parts | map(gsub("(?<=\\s)-(?<f>[A-Za-z][A-Za-z]+)(?=\\s|$)"; "-" + (.f | split("") | join(" -")))))
+          | unique) as $texts
         | $rules | hit("Bash"; $texts)
       elif $tool == "Read" then
         (.tool_input.file_path // "" | gsub("\\\\"; "/") | split("/") | last // "") as $name

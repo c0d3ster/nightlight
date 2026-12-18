@@ -41,7 +41,7 @@ nl_settings() {
       "merge-pr.sh * chore/tasks-discover-*", "merge-pr.sh * chore/tasks-plan-*", "merge-pr.sh * chore/tasks-migrate-*",
       "merge-pr.sh * docs/prd-*"
     ] | map("Bash(bash \($p)/lib/\(.))")) | add)
-    | .permissions.deny += (["", "-C * "] | map("Bash(git \(.)push *--force*)", "Bash(git \(.)push -f*)", "Bash(git \(.)push * -f*)"))
+    | .permissions.deny += (["", "-C * "] | map("Bash(git \(.)push *--force*)", "Bash(git \(.)push -f*)", "Bash(git \(.)push * -f*)", "Bash(git \(.)push * +*)"))
     | if $self then . else .permissions.deny += ["Edit(/\($nl)/**)"] end
     | if $state == "" then . else .permissions.deny += ["Read(/\($state)/.env)", "Read(/\($state)/.env.*)", "Edit(/\($state)/**)"] end
     | .enabledPlugins += {"nightlight@nightlight": false, "nightlight@synced": false}

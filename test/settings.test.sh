@@ -27,6 +27,7 @@ test_auto_mode_rules_pass_through() {
   eq "$(jq -r '[.autoMode | .environment, .hard_deny, .soft_deny | index("$defaults") != null] | all' <<< "$out")" true "every autoMode list keeps the defaults"
   has "$(deny_rules "$out")" 'Bash(git push *--mirror*)'
   has "$(deny_rules "$out")" 'Bash(git -C * push *--all*)'
+  has "$(deny_rules "$out")" 'Bash(git -C * push * +*)' "denies a +refspec force push"
 }
 test_other_target_denies_editing_nightlight() {
   has "$(deny_rules "$(nl_settings "$TMP")")" "Edit(/$nl_real/**)"
