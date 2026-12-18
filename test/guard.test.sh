@@ -97,12 +97,16 @@ test_runs_on_bash_3_2() {
 }
 test_skills_register_the_guard() {
   # The plugin directory's validator blocks anything fancier in a hook command.
-  local f want='bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+  # `|| exit 2` blocks the call when the guard can't run (bash exits 127 on a
+  # missing file, which Claude Code treats as a non-blocking error).
+  local f want='bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
   for f in "$NL"/.claude/skills/*/SKILL.md; do
     eq "$(sed -n '/^---$/,/^---$/s/^ *command: //p' "$f" | sort -u)" "'$want'" "$f hook command"
   done
   has "$(jq -cn '{tool_name: "Bash", tool_input: {command: "git merge x"}}' | CLAUDE_PLUGIN_ROOT="$NL" bash -c "$want")" \
     '"permissionDecision":"ask"' "the command finds the guard from the plugin root"
+  CLAUDE_PLUGIN_ROOT="$TMP/no-plugin" bash -c "$want" < /dev/null 2>/dev/null
+  eq "$?" 2 "a missing guard blocks the call"
 }
 # The hooks name what they cover, so no other call waits for the guard. A deny
 # rule outside that would never be checked.
