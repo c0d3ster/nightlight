@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/NightlightLogo.png" alt="nightlight logo: a glowing green plug-in nightlight" width="160">
-</p>
+![nightlight logo: a glowing green plug-in nightlight](docs/nightlight-logo-320.png)
 
 <h1 align="center">nightlight</h1>
 
@@ -38,7 +36,7 @@ To start, open Claude in any repo and run `/nightlight:nightlight`. It sets the 
 - **Stacked PRs for dependent work.** Tasks that build on each other chain as a stack and pass context forward through stack notes. Independent tasks branch from `main`.
 - **Bounded cost.** Every task gets a fresh session with no shared memory, so a task costs only its own work.
 - **Runs on Windows, macOS and Linux.** It uses the Bash that macOS ships, so there's nothing extra to install, and CI runs the suite on macOS and Linux. On Windows it runs in Git Bash.
-- **Planning and review work in Claude Code on the web.** Every GitHub call is REST through `gh api`, so the planning and review skills can run in cloud sessions, which block GraphQL, once the plugin is available there (a plugin installed only in your user settings may not carry over). Cloud sessions have no `--add-dir`, so name the target repo or pick it when asked. Overnight runs need your own machine.
+- **Planning and review work in Claude Code on the web.** Every GitHub call is REST through `gh api`, so the planning and review skills can run in cloud sessions, which block GraphQL, once the plugin is available there (a plugin installed only in your user settings may not carry over). Cloud sessions have no `--add-dir`, so name the target repo or pick it when asked. Overnight runs need your own machine for now.
 - **Your tracker, no infrastructure.** Tasks come from a `TASKS.md`, GitHub issues or Linear. It's plain bash with no server, daemon or telemetry ([what it runs and sends](#what-nightlight-runs-and-sends)).
 
 ---
@@ -187,6 +185,8 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 
 ## Skills
 
+Type a skill's slash command, or ask for it in plain words ("plan the tasks in my-app"). Claude starts a skill only when you ask to run it now, not when you mention it or say to wait, and every skill that writes still asks for your approval first.
+
 | Skill                                | Script          | What it does                                                                                                                                     |
 | ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/nightlight:nightlight [repo...] [step]`       | `nightlight.sh` | runs the whole flow, below                                                                                                                       |
@@ -324,7 +324,7 @@ In the target repo's `docs/nightlight-meta.json`:
 - **Who moves status:** the runner sets `queued` and `started`, and housekeeping sets `review` and `done`. Housekeeping also restores any issue a run left behind to its original status, recorded in the [state dir](#state-dir)'s `logs/<repo>/status-ledger.json`.
 - **Milestones and notes:** non-solo stacks are milestones inside a Linear project, and stack notes are a `stack-notes: <stack>` document.
 - **Why two channels:** the bash runner can't call MCP, so it reads through Linear's GraphQL API with `LINEAR_API_KEY`. Writes go through the Linear MCP server, so the key never reaches the model and each operation can be allowed or denied separately.
-- **What a session can edit:** `UpdateIssue` and `PostComment` work on any issue, so allowing them lets a session change any issue in the workspace. The prompts read before writing, and the `Delete*` tools for issues, comments, attachments, documents, projects, milestones, project updates and labels are denied.
+- **What a session can edit:** `UpdateIssue` and `PostComment` work on any issue, so allowing them lets a session change any issue in the workspace. The prompts read before writing, and every Linear `Delete*` tool, plus `RemoveTeamMember`, is denied.
 - **Login persistence:** 7 headless launches in a row reused the MCP login. Token refresh over several days and parallel launches are unverified.
 
 Setup:
