@@ -116,20 +116,14 @@ The interactive scripts (`plan.sh`, `discover.sh` and so on) already do this, an
 
 ### Releasing
 
-`version` in `.claude-plugin/plugin.json` is semver, and it's the only place the version is set. Installed copies update only when it changes.
+`version` in `.claude-plugin/plugin.json` is semver. Installed copies update only when it changes, so a fix reaches users only through a release.
 
-1. Bump `version` in a PR and merge it. This repo's marketplace reads `main`, so its users can update from here on.
-2. Tag the bump commit itself (not the tip of `main`, which may have moved on), push the tag, and fast-forward `release` to it. Anthropic's directory tracks `release`, not `main`.
+[release-please](https://github.com/googleapis/release-please) does the versioning from the Angular commit messages (`.github/workflows/release.yml`):
 
-   ```bash
-   git checkout main && git pull
-   git log -1 --format=%H -S'"version": "1.2.3"' -- .claude-plugin/plugin.json   # the bump commit
-   git tag v1.2.3 <bump-commit-sha>
-   git push origin v1.2.3
-   git push origin 'v1.2.3^{commit}:refs/heads/release'
-   ```
+1. Each merge to `main` updates one open release PR. It sets the next version (`fix:` or `perf:` → patch, `feat:` → minor, `BREAKING CHANGE` → major) in `plugin.json` and adds the commits to `CHANGELOG.md`. `docs:`, `chore:`, `test:` and `refactor:` commits don't start one.
+2. Merging the release PR tags `v<version>` and fast-forwards `release` to it. This repo's marketplace reads `main`; Anthropic's directory tracks `release`. `release` only ever moves forward: never force it.
 
-The last command creates `release` the first time. After that, git refuses it if it isn't a fast-forward; don't force it.
+Needs "Allow GitHub Actions to create and approve pull requests" on in the repo's Actions settings. A PR opened by Actions doesn't start CI, which is fine for one that only changes the version and changelog.
 
 ## Commands
 

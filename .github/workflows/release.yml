@@ -1,0 +1,34 @@
+name: Release
+
+# release-please keeps a release PR open that bumps .claude-plugin/plugin.json
+# and CHANGELOG.md from the Angular commits on main (fix -> patch, feat -> minor,
+# BREAKING CHANGE -> major). Merging it tags v<version>; this job then
+# fast-forwards `release`, the branch Anthropic's plugin directory tracks.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - if: ${{ steps.rp.outputs.release_created }}
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # A plain push: git refuses it unless it's a fast-forward, and it must
+      # never be forced.
+      - if: ${{ steps.rp.outputs.release_created }}
+        env:
+          TAG: ${{ steps.rp.outputs.tag_name }}
+        run: git push origin "${TAG}^{commit}:refs/heads/release"
