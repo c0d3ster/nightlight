@@ -39,6 +39,29 @@ test_chains_are_checked_per_part() {
   asks Bash '(git merge other)'
   allowed Bash 'npm test && git status'
 }
+test_wrapped_commands_are_checked() {
+  asks Bash 'sleep 1 & git merge other'
+  allowed Bash 'git status 2>&1 | head && git log &>/dev/null'
+  asks Bash 'echo $(git merge other)'
+  asks Bash 'echo `git push --force origin x`'
+  asks Bash 'bash -c "git merge other"'
+  asks Bash "sh -c 'git push origin main'"
+  asks Bash 'eval git merge other'
+  asks Bash 'GIT_TRACE=1 git merge other'
+  asks Bash 'FOO="a b" BAR=1 git push -f origin x'
+  asks Bash 'env GIT_DIR=.git git merge other'
+  asks Bash 'command git -C /r merge other'
+  allowed Bash 'GIT_PAGER=cat git log'
+}
+test_force_spellings() {
+  asks Bash 'git push origin +feat/x' 'Bash(git push * +*)'
+  asks Bash 'git -C /r push origin +HEAD:feat/x'
+  asks Bash 'git push -uf origin feat/x' 'Bash(git push * -f*)'
+  asks Bash 'git commit -anm x'
+  allowed Bash 'git push -u origin feat/x'
+  allowed Bash 'git commit -am x'
+  asks Bash 'rm -rf build'
+}
 test_multiline_and_long_commands() {
   asks Bash $'git commit -m "line1\nline2" --no-verify'
   asks Bash $'git push \\\n origin main'
@@ -87,7 +110,7 @@ test_script_only_denies_ask_too() {
     rule="${rule#Bash(}"; asks Bash "$(sed 's/\*/ x /g' <<< "${rule%)}")"; n=$((n + 1))
   done < <(jq -rn --argjson all "$(nl_settings "$NL")" --slurpfile own "$NL/.claude/settings.json" \
     '$all.permissions.deny - $own[0].permissions.deny | .[] | select(startswith("Bash("))')
-  eq "$n" 6 "nl_settings' own Bash denies"
+  eq "$n" 8 "nl_settings' own Bash denies"
 }
 # A Mac's stock bash is 3.2, and a guard that fails there blocks every call.
 test_runs_on_bash_3_2() {
