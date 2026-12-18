@@ -1,7 +1,6 @@
 ---
 name: write-prd
-description: Drafts a PRD with me in a target repo's docs/prd/, in the standard format /nightlight:discover-tasks parses into task candidates, then opens a PR for it and merges it once I've approved the draft. Use when planning a feature before breaking it into tasks, or to restructure an older PRD or fold a research or plan doc into one.
-disable-model-invocation: true
+description: Drafts a PRD with me in a target repo's docs/prd/, in the standard format /nightlight:discover-tasks parses into task candidates, then opens a PR for it and merges it once I've approved the draft. Use when planning a feature before breaking it into tasks, or to restructure an older PRD or fold a research or plan doc into one. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"

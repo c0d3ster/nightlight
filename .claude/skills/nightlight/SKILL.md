@@ -1,7 +1,6 @@
 ---
 name: nightlight
-description: The whole nightlight workflow in one session. Migrates repos that have never used nightlight, then asks whether to discover new work, plan existing work, or go straight to execution, and chains from there (discover → plan → execute, plan → execute). Ends by running /nightlight:overnight, which ranks the ready tasks, gets your approval on the order, and starts overnight.sh. Use when you'd otherwise ask "what's the next highest priority work across my repos?".
-disable-model-invocation: true
+description: The whole nightlight workflow in one session. Migrates repos that have never used nightlight, then asks whether to discover new work, plan existing work, or go straight to execution, and chains from there (discover → plan → execute, plan → execute). Ends by running /nightlight:overnight, which ranks the ready tasks, gets your approval on the order, and starts overnight.sh. Use when you'd otherwise ask "what's the next highest priority work across my repos?". Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"
