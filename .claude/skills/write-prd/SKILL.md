@@ -8,22 +8,22 @@ hooks:
       hooks:
         - type: command
           if: "Bash(git *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
         - type: command
           if: "Bash(gh *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
         - type: command
           if: "Bash(rm *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
     - matcher: "Read"
       hooks:
         - type: command
           if: "Read(//**/.env*)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
     - matcher: "mcp__[Ll]inear__delete_(comment|attachment|status_update|diff_comment)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
       hooks:
         - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"'
+          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
 ---
 
 ## Target repo

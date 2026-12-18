@@ -67,7 +67,7 @@ rules/overnight.md   the overnight workflow rules, passed to every runner sessio
 
 ## Guard
 
-- Each skill registers the guard in its frontmatter with exactly `bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh"`: no other variable, command substitution or `..`, since the directory's validator blocks those in hook commands.
+- Each skill registers the guard in its frontmatter with exactly `bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2` (the `|| exit 2` blocks the call when the guard file is missing, since bash exits 127 and Claude Code lets a call through on that): no other variable, command substitution or `..`, since the directory's validator blocks those in hook commands.
 - The guard answers "ask" for any call matching the deny rules in `.claude/settings.json`, from the skill's first run to the end of the session. A missing guard or unreadable rules still block the call.
 - The agents carry no hooks.
 - In auto mode the "ask" may go to the auto-mode classifier instead of prompting you. That is accepted: auto mode already lets the classifier decide.
