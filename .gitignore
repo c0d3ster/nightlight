@@ -1,6 +1,8 @@
 logs/
 stats/
 .env
+.env.*
+!.env.example
 node_modules/
 .claude/worktrees/
 .playwright-mcp/
