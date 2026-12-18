@@ -3,7 +3,7 @@
   "displayName": "nightlight",
   "version": "1.0.0",
   "description": "For Claude Code only: write a PRD, plan it into small stacked tasks, run them overnight as unattended sessions that open reviewable PRs, then review and merge them with you. Nothing merges without your approval.",
-  "author": { "name": "Cody D.", "url": "https://github.com/c0d3ster" },
+  "author": { "name": "c0d3ster", "url": "https://github.com/c0d3ster" },
   "homepage": "https://github.com/c0d3ster/nightlight",
   "repository": "https://github.com/c0d3ster/nightlight",
   "license": "MIT",
