@@ -20,7 +20,7 @@ hooks:
         - type: command
           if: "Read(//**/.env*)"
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__delete_(comment|attachment|status_update|diff_comment)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
+    - matcher: "mcp__[Ll]inear__(delete_(comment|attachment|status_update|diff_comment)|Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
       hooks:
         - type: command
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'

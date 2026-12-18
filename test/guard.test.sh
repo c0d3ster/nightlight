@@ -155,6 +155,8 @@ test_hook_matcher_ignores_server_name_case() {
   [[ "mcp__Linear__delete_comment" =~ ^($matcher)$ ]] || fail "Linear is not matched"
   [[ "mcp__Playwright__browser_file_upload" =~ ^($matcher)$ ]] || fail "Playwright is not matched"
   [[ "mcp__linear__delete_comment" =~ ^($matcher)$ ]] || fail "linear is not matched"
+  [[ "mcp__Linear__DeleteIssue" =~ ^($matcher)$ ]] || fail "the PascalCase Linear tools are not matched"
+  [[ "mcp__Linear__UpdateIssue" =~ ^($matcher)$ ]] && fail "a Linear write that isn't a delete is matched"
 }
 # The agents only read, and a plugin would ignore their frontmatter hooks.
 test_agents_register_no_hooks() {
