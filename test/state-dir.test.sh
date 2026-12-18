@@ -91,6 +91,9 @@ test_linear_key_from_the_state_dir() {
   has "$(load_task_source "$TMP/app")" "LINEAR_API_KEY not found" "the working folder's .env isn't read"
   echo 'LINEAR_API_KEY=state' > "$TMP/state/.env"
   load_task_source "$TMP/app" 2>"$TMP/e"; eq "$LINEAR_API_KEY" state
+  eq "$(bash -c 'echo "${LINEAR_API_KEY-unset}"')" unset "child processes don't get the key"
+  export LINEAR_API_KEY=from-env; load_task_source "$TMP/app" 2>/dev/null
+  eq "$(bash -c 'echo "${LINEAR_API_KEY-unset}"')" unset "not even when the caller exported it"
   eq "$(cat "$TMP/e")" "" "no gitignore warning outside a git repo"
   git init -q "$TMP/app"; echo 'LINEAR_API_KEY=repo' > "$TMP/app/.env"
   load_task_source "$TMP/app" 2>"$TMP/e"; eq "$LINEAR_API_KEY" repo "the target repo wins"

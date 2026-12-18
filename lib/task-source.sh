@@ -63,7 +63,10 @@ load_task_source() {
       [[ -n "$TS_LINEAR_TEAM_ID" ]] || { echo "error: taskSource is \"linear\" but linear.teamId is missing in $meta"; return 1; }
       local state; state="$(nl_state_dir)" || return 1
       LINEAR_API_KEY="$(env_get LINEAR_API_KEY "$repo_path" "$state")" || { nl_linear_key_help "$repo_path" "$state"; return 1; }
-      export LINEAR_API_KEY
+      # Only this shell's curl calls need it: never export it to the claude
+      # sessions (or anything else) this process starts, even when the caller's
+      # environment had it exported.
+      export -n LINEAR_API_KEY
       ;;
     *) echo "error: unknown taskSource \"$TASK_SOURCE\" in $meta (expected local, github, or linear)"; return 1 ;;
   esac
