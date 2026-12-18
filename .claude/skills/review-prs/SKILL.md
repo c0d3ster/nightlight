@@ -1,7 +1,6 @@
 ---
 name: review-prs
-description: Reviews and merges a target repo's open PRs, stacked or not. Restacks stale PRs, answers existing CodeRabbit and human review feedback, runs the built-in /code-review on each PR, fixes what's real, tests, merges bottom-up with restacking, and closes the tracker issues whose task PR merged. Use after an overnight run, or on any batch of open PRs.
-disable-model-invocation: true
+description: Reviews and merges a target repo's open PRs, stacked or not. Restacks stale PRs, answers existing CodeRabbit and human review feedback, runs the built-in /code-review on each PR, fixes what's real, tests, merges bottom-up with restacking, and closes the tracker issues whose task PR merged. Use after an overnight run, or on any batch of open PRs. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"

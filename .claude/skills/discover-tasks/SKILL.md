@@ -1,7 +1,6 @@
 ---
 name: discover-tasks
-description: Turns a target repo's known work (its memory and its PRDs in docs/prd/) into task candidates and proposes additions to its TASKS.md § Discovered. With --deep, also scans its README, code, other docs and research for untracked work. Run before /nightlight:plan-tasks after writing a PRD or when task ideas have accumulated in the repo's memory.
-disable-model-invocation: true
+description: Turns a target repo's known work (its memory and its PRDs in docs/prd/) into task candidates and proposes additions to its TASKS.md § Discovered. With --deep, also scans its README, code, other docs and research for untracked work. Run before /nightlight:plan-tasks after writing a PRD or when task ideas have accumulated in the repo's memory. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"

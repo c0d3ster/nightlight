@@ -1,7 +1,6 @@
 ---
 name: housekeeping
-description: Catches a target repo's task list up with its merged PRs. Closes (or archives, for TASKS.md) every task whose overnight PR merged, moves Linear issues with an open PR to In Review, deletes merged stack branches, marks finished stacks done, and flags conflicting labels. Use after merging overnight PRs by hand. /nightlight:review-prs and the overnight runner follow the same steps.
-disable-model-invocation: true
+description: Catches a target repo's task list up with its merged PRs. Closes (or archives, for TASKS.md) every task whose overnight PR merged, moves Linear issues with an open PR to In Review, deletes merged stack branches, marks finished stacks done, and flags conflicting labels. Use after merging overnight PRs by hand. /nightlight:review-prs and the overnight runner follow the same steps. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"
