@@ -97,11 +97,13 @@ cmd_list() {
   while read -r pr; do
     [[ -n "$pr" ]] || continue
     own_json="$(own "$repo" "origin/$(jq -r .base <<< "$pr")" "origin/$(jq -r .head <<< "$pr")")"
-    extra="$(jq -c --argjson n "$(jq .number <<< "$pr")" --argjson o "$own_json" '. + [$o + {number: $n}]' <<< "$extra")"
+    # JSON goes in on stdin, never as arguments: Windows caps a command line at 32 KB.
+    extra="$(printf '%s\n%s\n%s\n' "$extra" "$own_json" "$(jq .number <<< "$pr")" | jq -sc '.[0] + [.[1] + {number: .[2]}]')"
   done < <(jq -c '.[] | select(.fork | not)' <<< "$ordered" | tr -d '\r')
   # stale: GitHub's diff would show commits that are already on the base.
-  jq --argjson extra "$extra" 'map(.number as $n | . + (($extra | map(select(.number == $n)) | first) // {own_base: null})
-    | .stale = ((.upstream_commits // 0) > 0 or (.mixed // false)))' <<< "$ordered"
+  printf '%s\n%s\n' "$ordered" "$extra" | jq -s '.[1] as $extra | .[0]
+    | map(.number as $n | . + (($extra | map(select(.number == $n)) | first) // {own_base: null})
+    | .stale = ((.upstream_commits // 0) > 0 or (.mixed // false)))'
 }
 
 cmd_feedback() {
@@ -114,9 +116,11 @@ cmd_feedback() {
     '{id, author: .user.login, bot: (.user.type == "Bot"), assoc: .author_association, state, body: (.body // ""), url: .html_url}')" || exit 1
   comments="$(gh_paged "repos/$slug/issues/$pr/comments?per_page=100" \
     '{id, author: .user.login, bot: (.user.type == "Bot"), assoc: .author_association, body: (.body // ""), url: .html_url}')" || exit 1
-  jq -n --argjson inline "$inline" --argjson reviews "$reviews" --argjson comments "$comments" \
+  # On stdin, not as arguments: a PR's comments easily pass Windows' 32 KB command line.
+  printf '%s\n%s\n%s\n' "$inline" "$reviews" "$comments" | jq -s \
     --arg mark "$MARK" --arg bots "$REVIEW_BOTS" --arg summary "$summary" --argjson pr "$pr" '
-    ($bots | split(" ")) as $bots
+    . as [$inline, $reviews, $comments]
+    | ($bots | split(" ")) as $bots
     | def ours: .body | contains($mark);
       def trusted: (.assoc | IN("OWNER", "MEMBER", "COLLABORATOR")) or (.bot and (.author | IN($bots[])));
       ([$comments[] | select(ours) | .body | scan("nightlight-review handled: ([0-9 ]+)") | .[0] | split(" ")[]

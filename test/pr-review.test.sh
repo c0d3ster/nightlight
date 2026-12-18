@@ -125,6 +125,16 @@ EOF
   eq "$(jq -c '.ignored' <<< "$out")" '["rando"]'
   eq "$(bash "$S" feedback "$c" 7 --summary | jq -c .)" '{"pr":7,"threads":2,"reviews":1,"comments":1,"ignored":["rando"]}'
 }
+test_feedback_past_the_command_line_limit() {
+  local c; c="$(make_repo acme/app)"
+  # 40 KB of comments: past Windows' 32 KB command line if passed as arguments.
+  head -c 40000 /dev/zero | tr '\0' x | jq -Rc '[{id: 40, user: {login: "me", type: "User"}, author_association: "OWNER", body: ., html_url: "c40"}]' > "$TMP/big.json"
+  echo '[]' > "$TMP/none.json"
+  route "GET repos/acme/app/pulls/8/comments?per_page=100" "$TMP/none.json"
+  route "GET repos/acme/app/pulls/8/reviews?per_page=100" "$TMP/none.json"
+  route "GET repos/acme/app/issues/8/comments?per_page=100" "$TMP/big.json"
+  eq "$(bash "$S" feedback "$c" 8 --summary | jq -c .)" '{"pr":8,"threads":0,"reviews":0,"comments":1,"ignored":[]}'
+}
 
 test_reply_and_note_add_markers() {
   local c; c="$(make_repo acme/app)"; echo "Fixed in abc." > "$TMP/b.md"
