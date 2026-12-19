@@ -185,8 +185,6 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 
 ## Skills
 
-Type a skill's slash command, or ask for it in plain words ("plan the tasks in my-app"). Claude starts a skill only when you ask to run it now, not when you mention it or say to wait, and every skill that writes still asks for your approval first.
-
 | Skill                                | Script          | What it does                                                                                                                                     |
 | ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/nightlight:nightlight [repo...] [step]`       | `nightlight.sh` | runs the whole flow, below                                                                                                                       |
