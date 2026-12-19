@@ -20,7 +20,7 @@ hooks:
         - type: command
           if: "Read(//**/.env*)"
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__delete_(comment|attachment|status_update|diff_comment)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
+    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
       hooks:
         - type: command
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
@@ -42,14 +42,14 @@ Usage: `/nightlight:housekeeping [repo]`. Nothing here needs approval: a merged 
 
 1. **List** the open issues labeled `nl:agent-ready`, `nl:verify` or `nl:research`, with all their labels.
    - GitHub: `gh api --paginate 'repos/<owner/repo>/issues?state=open&labels=<label>&per_page=100' --jq '.[] | select(.pull_request | not) | {number, labels: [.labels[].name]}'`.
-   - Linear: `list_issues` per label on team `linear.teamId` (fields `id`, `labels`, `status`, `statusType`; follow the cursor), dropping `completed` and `canceled`.
+   - Linear: `ListIssues` per label (view `IssueLabel` with the id `ListIssueLabels` gives for that name on team `linear.teamId`; select `identifier`, `team`, `labels` and `status`; page with `skip`), keeping the team's issues and dropping those whose status type is `completed` or `canceled`.
 2. **Look up** `<task-prs>` with those ids. No ids: go to step 5.
-3. **Merged:** close the issue, then comment `Done in <PR url>.`. Create `nl:overnight` first if it's missing (`bash <nl>/lib/ensure-labels.sh <repo-path>`, or Linear's `create_issue_label`); `pnpm stats` counts completions from it.
+3. **Merged:** close the issue, then comment `Done in <PR url>.`. Create `nl:overnight` first if it's missing (`bash <nl>/lib/ensure-labels.sh <repo-path>`, or Linear's `CreateIssueLabel`); `pnpm stats` counts completions from it.
    - GitHub: `gh api -X PATCH repos/<owner/repo>/issues/<n> -f state=closed -f state_reason=completed -f 'labels[]=<label>'...`. `labels[]` replaces the whole set, so send every current label except `nl:blocked` and `nl:needs-human`, plus `nl:overnight`. Comment with `gh api -X POST repos/<owner/repo>/issues/<n>/comments -f body='Done in <PR url>.'`.
-   - Linear: one `save_issue` with `state` set to the done status (default `Done`), `addLabels: ["nl:overnight"]`, and `removeLabels` with whichever of `nl:blocked` and `nl:needs-human` it has, then `save_comment`. With `linear.statuses.done` set to `null`, leave the status out, and skip issues already labeled `nl:overnight`. If the team lacks that status (`list_issue_statuses`), change nothing and report it.
-4. **Open:** GitHub: nothing to do. Linear: `save_issue` to the review status (default `In Review`) unless it's already there, that status is `null`, or the team lacks it.
+   - Linear: one `UpdateIssue` with `state` set to the done status (default `Done`, by its id from the team's `issueStates`, read once with `RetrieveEntities`) and `labels` operations that add `nl:overnight` and remove whichever of `nl:blocked` and `nl:needs-human` it has, then `PostComment`. With `linear.statuses.done` set to `null`, leave the status out, and skip issues already labeled `nl:overnight`. If the team lacks that status, change nothing and report it.
+4. **Open:** GitHub: nothing to do. Linear: `UpdateIssue` to the review status (default `In Review`) unless it's already there, that status is `null`, or the team lacks it.
 5. **Stacks:** run `<sweep>`. If it can't read the tracker it changes nothing: report that and carry on.
-   - For each `notes <stack>: <object>` line, retitle that object `[done] stack-notes: <stack>` unless its title already starts with `[done]`. GitHub: `gh api -X PATCH repos/<owner/repo>/issues/<number> -f title='[done] stack-notes: <stack>'`. Linear: `save_document` with its id and the title only, never its content.
+   - For each `notes <stack>: <object>` line, retitle that object `[done] stack-notes: <stack>` unless its title already starts with `[done]`. GitHub: `gh api -X PATCH repos/<owner/repo>/issues/<number> -f title='[done] stack-notes: <stack>'`. Linear: `UpdateDocument` with its id and the title only, never its content.
    - Milestones: the sweep closes a finished stack's GitHub milestone, and Linear derives its own. Never create, reopen or edit one here.
    - A `removed-legacy <stack>` line means an old `docs/stack-notes/<stack>.md` was staged for removal. Only then is there anything to commit: follow "Housekeeping PR" below with just that removal.
 6. **Conflicting labels:** an open issue from step 1 with both `nl:blocked` and `nl:needs-human`, or more than one section label, gets one comment describing the conflict (skip it if an earlier comment already does). Change no labels.

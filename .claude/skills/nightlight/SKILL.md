@@ -20,7 +20,7 @@ hooks:
         - type: command
           if: "Read(//**/.env*)"
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__delete_(comment|attachment|status_update|diff_comment)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
+    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
       hooks:
         - type: command
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
@@ -60,7 +60,7 @@ Recommend one: Plan when any repo has unplanned items, Execute when there are re
 
 ## Stack readiness (stack arg only)
 
-Unlike `overnight.sh --stack`, which dispatches whatever open tasks carry the tag, this makes sure the stack can actually be worked first. Gather, in one turn: the stack's dispatchable tasks (`bash <nl>/overnight.sh <repo> --stack <stack> --dry-run`), and every other item that belongs to it: `[!]`/`[/]` lines tagged with it and `## Discovered` or Decisions items with `Proposed stack: <stack>` (local `TASKS.md`), or every open issue labeled `nl:stack:<stack>` plus `nl:discovered` issues whose body proposes it (GitHub `gh api`, Linear `list_issues`). Nothing anywhere: say the stack doesn't exist in this repo, list the stacks that do, and ask.
+Unlike `overnight.sh --stack`, which dispatches whatever open tasks carry the tag, this makes sure the stack can actually be worked first. Gather, in one turn: the stack's dispatchable tasks (`bash <nl>/overnight.sh <repo> --stack <stack> --dry-run`), and every other item that belongs to it: `[!]`/`[/]` lines tagged with it and `## Discovered` or Decisions items with `Proposed stack: <stack>` (local `TASKS.md`), or every open issue labeled `nl:stack:<stack>` plus `nl:discovered` issues whose body proposes it (GitHub `gh api`, Linear `ListIssues`). Nothing anywhere: say the stack doesn't exist in this repo, list the stacks that do, and ask.
 
 Show the stack in order with each member's state, then resolve, in this order:
 
