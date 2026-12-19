@@ -20,7 +20,7 @@ hooks:
         - type: command
           if: "Read(//**/.env*)"
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__delete_(comment|attachment|status_update|diff_comment)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
+    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
       hooks:
         - type: command
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
@@ -52,7 +52,7 @@ Rank across repos. Hard constraints: within a repo, tasks of the same non-solo s
 - an active PRD's next milestone (`docs/prd/*.md` whose `Status:` isn't `done`);
 - small, contained fixes ahead of large features when nothing else separates them.
 
-Rank from the titles and those signals. Open a task's full text (TASKS.md block, or `gh api repos/<owner/repo>/issues/<n> --jq .body`, or `get_issue`) only when its title doesn't say enough, and batch those reads in one turn.
+Rank from the titles and those signals. Open a task's full text (TASKS.md block, or `gh api repos/<owner/repo>/issues/<n> --jq .body`, or Linear `RetrieveEntities`) only when its title doesn't say enough, and batch those reads in one turn.
 
 ## Step 3: approve
 

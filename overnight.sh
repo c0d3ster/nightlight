@@ -689,7 +689,7 @@ This task is GitHub issue \`#$num\`; the text above is a synthesized snapshot. R
   if [[ "$TASK_SOURCE" == "linear" ]]; then
     p="$p
 
-This task is Linear issue \`$num\`; the text above is a synthesized snapshot. Read full detail and comments with the Linear MCP tools (get_issue, list_comments). Reference the issue as \`$num\` in backticks in the PR body, never use a closing keyword or Linear magic word (closing is housekeeping's job), never edit the issue, and never set status labels (nl:blocked, nl:needs-human) yourself; report status via TASK_RESULT only."
+This task is Linear issue \`$num\`; the text above is a synthesized snapshot. Read full detail and comments with the Linear MCP tool RetrieveEntities (select the issue's comments). Reference the issue as \`$num\` in backticks in the PR body, never use a closing keyword or Linear magic word (closing is housekeeping's job), never edit the issue, and never set status labels (nl:blocked, nl:needs-human) yourself; report status via TASK_RESULT only."
   fi
 
   if [[ -d "${repo_path:-}/.claude" ]]; then
@@ -769,7 +769,7 @@ Part 1, record this run. The TASK_RESULT lines are a starting point, not ground 
   if [[ "$TASK_SOURCE" == github ]]; then
     p="$p Issues live in $TS_GITHUB_REPO. Comment with \`gh api -X POST repos/$TS_GITHUB_REPO/issues/<n>/comments -F body=@<file>\`, and add a label with \`gh api -X POST repos/$TS_GITHUB_REPO/issues/<n>/labels -f 'labels[]=<label>'\`. The runner already created the nl:* labels."
   else
-    p="$p Make every tracker change through the Linear MCP tools (mcp__linear__*; load their schemas first). Add labels with save_issue's addLabels, which keeps the others. Create $blocked or $needs_human with create_issue_label if the team lacks it."
+    p="$p Make every tracker change through the Linear MCP tools (mcp__linear__*; load their schemas first). Add labels with UpdateIssue's labels add operation, which keeps the others. Create $blocked or $needs_human with CreateIssueLabel if the team lacks it."
   fi
   p="$p
 - Reported done with pr=none (a Verify task that found the work already exists): comment the note, then close the issue as completed, without the overnight label.
@@ -786,7 +786,7 @@ Part 1, record this run. The TASK_RESULT lines are a starting point, not ground 
 
 Part 3, after the skill's steps: restore leftover statuses. The runner moved issues to ${st_queued:+\"$st_queued\" (queued) }${st_started:+\"$st_started\" (started) }and recorded each one's original status in this ledger, which maps issue id to {original, set} (the runner keeps the file, so don't look for it): $ledger
 
-For each entry whose issue has no PR, or only PRs closed unmerged: get_issue it, and if its current status is still the entry's \"set\" value, restore it with save_issue to \"original\" (a crash, --limit or a blocked task left it behind) and say so in your final message. If the status differs, someone already moved it: leave it. A restored issue keeps any $blocked or $needs_human label."
+For each entry whose issue has no PR, or only PRs closed unmerged: read it with RetrieveEntities, and if its current status is still the entry's \"set\" value, restore it with UpdateIssue to \"original\" (a crash, --limit or a blocked task left it behind) and say so in your final message. If the status differs, someone already moved it: leave it. A restored issue keeps any $blocked or $needs_human label."
     fi
   fi
   printf '%s' "$p"

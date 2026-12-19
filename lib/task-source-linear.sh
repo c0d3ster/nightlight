@@ -281,9 +281,9 @@ ts_linear_ledger_prune() {
 
 # Optional grouping hooks (docs/prd/task-sources.md, "Linear"). A Linear
 # milestone lives inside a Project and is created only by /nightlight:plan-tasks
-# through the MCP tools (save_project, save_milestone, save_issue), so the shell side
+# through the MCP tools (CreateProject, CreateProjectMilestone, UpdateIssue), so the shell side
 # has nothing to do: both stay no-ops, and callers need no declare -F guard.
-# save_milestone has no state parameter, so Linear derives a milestone's
+# A milestone has no state parameter, so Linear derives its
 # completed or open status from its issues; there is nothing to close or reopen.
 ts_ensure_group() { return 0; }
 ts_close_group() { return 0; }
@@ -314,8 +314,8 @@ ts_open_stacks() {
 # ---- Stack notes held by the tracker (docs/prd/task-sources.md, "Housekeeping") ----
 # One Linear document per non-solo stack, titled "stack-notes: <stack>", attached
 # to the stack's project (found through its milestone, see /nightlight:plan-tasks)
-# or, with no project, to the team. Each task appends its entry with save_document's
-# atomic append patch. A finished stack's document is retitled
+# or, with no project, to the team. Each task appends its entry with one
+# UpdateDocument patch. A finished stack's document is retitled
 # "[done] stack-notes: <stack>". Reads are GraphQL here; writes stay in the
 # claude -p subprocess (MCP).
 
@@ -353,10 +353,10 @@ ts_stack_notes_export() {
 ts_stack_notes_write_instructions() {
   local stack="$1" ref="${2:-}"
   if [[ -z "$ref" ]]; then
-    printf '%s' "Stack notes live in the tracker, not in a file. No notes document exists for this stack yet: find the stack's Linear Project through its milestone (list_projects with includeMilestones, team $TS_LINEAR_TEAM_ID, the milestone named \"$stack\") and create the document with save_document (title \"stack-notes: $stack\", project <that project>, content your entry). If the stack has no Project or milestone, attach it to the team instead (team $TS_LINEAR_TEAM_ID), and never create a Project yourself."
+    printf '%s' "Stack notes live in the tracker, not in a file. No notes document exists for this stack yet: find the stack's Linear Project through its milestone (ListProjects for team $TS_LINEAR_TEAM_ID with each project's milestones, the milestone named \"$stack\") and create the document with CreateDocument (title \"stack-notes: $stack\", parent that Project, content your entry). If the stack has no Project or milestone, attach it to the team instead (parent Team $TS_LINEAR_TEAM_ID), and never create a Project yourself."
     return 0
   fi
-  printf '%s' "Stack notes live in the tracker, not in a file: the notes are $ref. Add your entry with ONE save_document call on that id using patch [{op: \"append\", text: \"\n\n<your entry>\"}] (never resend or edit earlier content). If its title starts with \"[done] \" (the stack was finished and is now resumed), also pass title \"stack-notes: $stack\" in that same call."
+  printf '%s' "Stack notes live in the tracker, not in a file: the notes are $ref. Add your entry with ONE UpdateDocument call on that id: read the document's last lines with RetrieveEntities, then send one content operation of type \"patch\" that adds a blank line and your entry after the last line (never \"replace\", never edit earlier content). If its title starts with \"[done] \" (the stack was finished and is now resumed), also pass title \"stack-notes: $stack\" in that same call."
 }
 
 # Counts for stats.sh: prints "<overnight> <manual> <blocked>". overnight =

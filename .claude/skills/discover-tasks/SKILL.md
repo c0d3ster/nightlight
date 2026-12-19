@@ -20,7 +20,7 @@ hooks:
         - type: command
           if: "Read(//**/.env*)"
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__delete_(comment|attachment|status_update|diff_comment)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
+    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
       hooks:
         - type: command
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
@@ -53,8 +53,8 @@ Per repo (in multi-repo mode, each one in the set), read `taskSource` from its `
   - Phase 3: after approval, run `bash <nl>/lib/ensure-labels.sh <target-repo-path>` (creates any missing `nl:*` labels, safe to repeat; GitHub rejects labels that don't exist), then for each approved candidate run `gh api -X POST repos/<owner/repo>/issues -f title='<task text>' -F body=@<file> -f 'labels[]=nl:discovered' --jq .html_url` (the file holds the rationale and source; label name from the repo's `labels.discovered` if set). Memory-sourced items still get their source memory file and MEMORY.md line deleted (step 3), but that is a local memory edit, not a commit. Announce "Done - N issue(s) created, N memory file(s) cleared."
   - Phase 4: skipped entirely. Report the created issue URLs instead.
 - `linear` (remote): same deltas as `github`, but the tracker is the repo's Linear team (`linear.teamId`) and every write goes through the Linear MCP tools, never `gh api` issue or label calls:
-  - Dedupe: "reopen" is `save_issue` to an unstarted status (`list_issue_statuses`), "link as follow-up" is `save_comment` on the related issue.
-  - Phase 3: after approval, create `nl:discovered` if the team lacks it (`list_issue_labels`, then `create_issue_label`), then `save_issue` to create one issue per approved candidate with the task text as the title, the rationale and source as the description, and the `nl:discovered` label (name from `labels.discovered` if set). Memory-sourced items still get their source memory file and MEMORY.md line deleted (step 3). Announce "Done - N issue(s) created, N memory file(s) cleared."
+  - Dedupe: "reopen" is `UpdateIssue` with `state: {type: "unstarted"}`, "link as follow-up" is `PostComment` on the related issue.
+  - Phase 3: after approval, create `nl:discovered` if the team lacks it (`ListIssueLabels` for the team with that `name`, then `CreateIssueLabel`), then `CreateIssue` to create one issue per approved candidate with the task text as the title, the rationale and source as the description, and the `nl:discovered` label (name from `labels.discovered` if set). Memory-sourced items still get their source memory file and MEMORY.md line deleted (step 3). Announce "Done - N issue(s) created, N memory file(s) cleared."
   - Phase 4: skipped entirely. Report the created issue URLs instead.
 
 ## Dedupe (every mode)
