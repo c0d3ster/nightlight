@@ -1,7 +1,7 @@
 # PRD: Web sessions
 
 Status: draft, 2026-12-18. Owner: c0d3ster.
-Inputs: [`docs/prd/linear-without-api-key.md`](linear-without-api-key.md) (its MCP sessions need the session runtime below), [`docs/prd/plugin-packaging.md`](plugin-packaging.md), PRs #195 (model-invoked skills) and #196 (PascalCase Linear deletes)
+Inputs: [`docs/prd/linear-without-api-key.md`](linear-without-api-key.md) (its MCP sessions need the session runtime below), [`docs/prd/plugin-packaging.md`](plugin-packaging.md), PRs #195 (model-invoked skills) and #196 (PascalCase Linear deletes), Anthropic's [code-review plugin](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/code-review) (Apache 2.0)
 
 ## Summary
 
@@ -46,19 +46,28 @@ The ordering, branch names, base branches, stack notes, retries and prompts stay
 
 - `overnight.sh <repo> --only <ids> --session-step <state-file>` creates the state file on the first call (run number, dispatch list, lock) and prints one JSON object per call: `{"kind": "task", "id", "position", "branch", "base", "prompt"}`, then `{"kind": "housekeeping", "prompt"}`, then `{"kind": "done"}`.
 - `overnight.sh --session-record <state-file> '<TASK_RESULT line>'` records a result. The next step reads it the way `dispatch` reads a `claude -p` result today, including the interrupted-attempt retry.
+- **Usage limits:** a session run waits them out the same way a local run does. When a task-runner stops on a usage limit, `--session-record` gets the reset time (from the limit message, through the parser `check_rate_limit_block` uses) and the next step is `{"kind": "wait", "until": <epoch>}`. The skill sleeps in Bash calls under 10 minutes each until then, and steps again, which retries the same task from a clean branch. The same cap of 3 waits per task applies.
 - `/nightlight:overnight` in a session runtime loops: step, start a `nightlight:task-runner` subagent with that prompt, record its `TASK_RESULT`, until `done`. Each task gets a fresh subagent, so no task sees another's context. The skill keeps its turn running until the run ends, then reports the run order, the PRs and anything blocked.
 - `nightlight:task-runner` is a new agent with Read, Edit, Write, Grep, Glob and Bash, and no Agent tool. Its system prompt is `rules/overnight.md`, the same rules a `claude -p` task gets.
 
 ## Reviewer
 
-`nightlight:pr-reviewer` is a new read-only agent (Read, Grep, Glob, Bash for `git show`, `git diff` and `gh api` GETs). `/nightlight:review-prs` Phase 4 starts one per PR, in parallel since none checks anything out, and passes:
+nightlight's reviewer follows the pipeline of Anthropic's code-review plugin, which the built-in `/code-review` grew from, and adds what a stack needs. The plugin's own command can't be called as is: it uses `gh pr` (GraphQL, blocked in cloud sessions), and it reviews one PR with no stack or task context.
 
-- the PR's own diff (`<own_base>..origin/<head>`), its parent PR and children from `pr-review.sh list`
-- the latest stack-notes entry for its stack
-- the task's acceptance criteria, which Phase 5 currently looks up separately
-- the rules digest: task branches never touch task-state files, schema changes stop at the schema, quality gates, no `--no-verify`
+What it keeps from the plugin:
 
-It returns one line per finding: path, line, `important|nit|pre-existing`, the claim, and a failure scenario. Phase 5 triages those lines as it does today. `/code-review` is no longer called.
+- **Independent reviewers in parallel:** two that check the diff against the repo's `CLAUDE.md` files scoped to the changed paths, and two that look for bugs in the changed code only.
+- **A validation pass:** every finding goes to its own subagent that confirms it against the code, and only confirmed findings survive.
+- **A high-signal bar:** flag code that won't parse or run, logic that is wrong for every input, and rule breaks you can quote. Not style, not input-dependent guesses, not pre-existing issues, not what a linter catches.
+
+What it adds:
+
+- **Stack context:** each reviewer gets the PR's own diff (`<own_base>..origin/<head>` from `pr-review.sh list`), its parent PR and the latest stack-notes entry, so it doesn't flag the parent's work or miss a break with it.
+- **Acceptance criteria:** a third check compares the diff with the task's acceptance criteria, which Phase 5 currently looks up separately. An unmet criterion is a finding like a bug.
+- **nightlight's rules:** task branches never touch task-state files, schema changes stop at the schema, and no `--no-verify`, as quotable rules alongside `CLAUDE.md`.
+- **REST only,** through `pr-review.sh` and `gh api` GETs.
+
+The orchestrator is the `/nightlight:review-prs` session itself, since subagents can't start subagents. Phase 4 starts the reviewer agents for every PR in parallel (none checks anything out), then the validators for their findings. The review level picks the models and how many reviewers run: `low` runs one bug reviewer and one rules reviewer with no validation pass, `high` (the default) runs the full set. Each surviving finding is one line: path, line, `important|nit|pre-existing`, the claim, a failure scenario. Phase 5 triages those as it does today, and `/code-review` is no longer called.
 
 ## Milestones
 
@@ -84,22 +93,22 @@ Open decision: none
 
 Status: todo
 Adds `nightlight:task-runner` and the session loop to `/nightlight:overnight` (and through it, `/nightlight:nightlight`).
-Acceptance: in a cloud session against a disposable repo, a `top 3` approved run with two stacked tasks and one solo task opens three PRs with the right bases, appends two stack-notes entries, runs housekeeping, and ends with a report, with no input after the approval. A task-runner call that matches a deny rule asks or is refused.
+Acceptance: in a cloud session against a disposable repo, a `top 3` approved run with two stacked tasks and one solo task opens three PRs with the right bases, appends two stack-notes entries, runs housekeeping, and ends with a report, with no input after the approval. A task-runner call that matches a deny rule is caught by the guard the skill registered (checked with a test call), since the guard has to cover subagents before this ships. A run that hits a usage limit waits for the reset and finishes, and a test drives the `wait` step with a stubbed limit message.
 Depends on: M2
-Open decision: whether the guard hook a skill registers also covers its subagents' tool calls. If it doesn't, the task-runner needs another way to get the deny rules before this ships.
+Open decision: none
 
-### M4: nightlight:pr-reviewer
+### M4: nightlight's reviewer
 
 Status: todo
-Adds the agent per the Reviewer section, with its output format.
-Acceptance: against a fixture PR whose diff adds a bug and touches `TASKS.md` on a task branch, the reviewer returns both as `important` with file and line. Against a clean fixture PR it returns no `important` findings. Its tools exclude Edit, Write and Agent.
+Adds the reviewer and validator agents and the review steps per the Reviewer section, with its output format.
+Acceptance: against a fixture PR whose diff adds a bug, touches `TASKS.md` on a task branch and misses one acceptance criterion, the review returns all three as `important` with file and line. Against a clean fixture PR it returns no `important` findings. A finding the validator can't confirm is dropped. The agents' tools exclude Edit, Write and Agent, and nothing calls `gh pr`.
 Depends on: none
 Open decision: none
 
-### M5: review-prs uses pr-reviewer
+### M5: review-prs uses nightlight's reviewer
 
 Status: todo
-Phase 4 dispatches `nightlight:pr-reviewer` per PR. Phase 5 drops its separate acceptance-criteria lookup, since the reviewer gets the criteria. README and the skill description stop naming `/code-review`.
+Phase 4 runs nightlight's reviewer per PR. Phase 5 drops its separate acceptance-criteria lookup, since the reviewer gets the criteria. README and the skill description stop naming `/code-review`.
 Acceptance: `/nightlight:review-prs review-only` on a repo with two stacked PRs reports findings for both in a claude.ai chat and in the terminal. `grep -r code-review .claude/skills README.md` finds nothing.
 Depends on: M4
 Open decision: none
@@ -114,4 +123,4 @@ Open decision: none
 
 ## Open questions
 
-1. Rate limits in a session run. `overnight.sh` waits out a rate limit between `claude -p` calls. A subagent that hits one returns an error instead. Decide in M3 whether the loop waits and retries the step, or stops and reports.
+None.
