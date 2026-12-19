@@ -168,7 +168,7 @@ test_housekeeping_prompts() {
   source "$NL/lib/task-source-linear.sh"
   echo '{"ENG-7": {"original": "Backlog", "set": "In Progress"}}' > "$TMP/ledger.json"
   TASK_SOURCE=linear LINEAR_LEDGER="$TMP/ledger.json"; p="$(build_housekeeping_prompt "" "" 2)"
-  has "$p" '{"ENG-7":{"original":"Backlog","set":"In Progress"}}' "the ledger itself, not its path"; lacks "$p" "ledger.json"; has "$p" "\"In Progress\" (started)"; has "$p" "addLabels"; no_graphql "$p"
+  has "$p" '{"ENG-7":{"original":"Backlog","set":"In Progress"}}' "the ledger itself, not its path"; lacks "$p" "ledger.json"; has "$p" "\"In Progress\" (started)"; has "$p" "UpdateIssue's labels add operation"; no_graphql "$p"
   echo '{}' > "$TMP/ledger.json"; lacks "$(build_housekeeping_prompt "" "" 2)" "Part 3" "empty ledger"
   LINEAR_LEDGER=""; lacks "$(build_housekeeping_prompt "" "" 2)" "Part 3" "no ledger, nothing to restore"
 }

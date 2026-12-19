@@ -93,9 +93,9 @@ test_read_rules() {
 }
 test_mcp_rules() {
   local out
-  out="$(jq -cn '{tool_name: "mcp__Linear__delete_comment", tool_input: {}}' | bash "$NL/lib/guard.sh")"
+  out="$(jq -cn '{tool_name: "mcp__Linear__DeleteComment", tool_input: {}}' | bash "$NL/lib/guard.sh")"
   eq "$(jq -r .hookSpecificOutput.permissionDecision <<< "$out")" ask "MCP delete asks, any case"
-  eq "$(jq -cn '{tool_name: "mcp__linear__save_comment", tool_input: {}}' | bash "$NL/lib/guard.sh")" "" "MCP save allowed"
+  eq "$(jq -cn '{tool_name: "mcp__linear__PostComment", tool_input: {}}' | bash "$NL/lib/guard.sh")" "" "MCP save allowed"
 }
 test_other_tools_pass() {
   eq "$(jq -cn '{tool_name: "Edit", tool_input: {file_path: "/r/.env"}}' | bash "$NL/lib/guard.sh")" "" "only Read rules exist for .env"
@@ -152,9 +152,11 @@ test_hooks_cover_every_deny_rule() {
 test_hook_matcher_ignores_server_name_case() {
   local matcher
   matcher="$(sed -n 's/^ *- matcher: "\(mcp__.*\)"$/\1/p' "$NL/.claude/skills/overnight/SKILL.md")"
-  [[ "mcp__Linear__delete_comment" =~ ^($matcher)$ ]] || fail "Linear is not matched"
+  [[ "mcp__Linear__DeleteComment" =~ ^($matcher)$ ]] || fail "Linear is not matched"
   [[ "mcp__Playwright__browser_file_upload" =~ ^($matcher)$ ]] || fail "Playwright is not matched"
-  [[ "mcp__linear__delete_comment" =~ ^($matcher)$ ]] || fail "linear is not matched"
+  [[ "mcp__linear__DeleteComment" =~ ^($matcher)$ ]] || fail "linear is not matched"
+  [[ "mcp__linear__RemoveTeamMember" =~ ^($matcher)$ ]] || fail "RemoveTeamMember is not matched"
+  if [[ "mcp__linear__UpdateIssue" =~ ^($matcher)$ ]]; then fail "UpdateIssue is matched"; fi
 }
 # The agents only read, and a plugin would ignore their frontmatter hooks.
 test_agents_register_no_hooks() {
