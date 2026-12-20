@@ -1,7 +1,6 @@
 ---
 name: overnight
-description: Ranks the ready tasks across your repos by priority, gets your approval on the order, and launches overnight.sh with exactly that order, detached from the session (in its own terminal window on Windows). Use when the work is already planned and you just want to run it; /nightlight:nightlight calls this as its last step.
-disable-model-invocation: true
+description: Ranks the ready tasks across your repos by priority, gets your approval on the order, and launches overnight.sh with exactly that order, detached from the session (in its own terminal window on Windows). Use when the work is already planned and you just want to run it; /nightlight:nightlight calls this as its last step. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"

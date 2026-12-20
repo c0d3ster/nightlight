@@ -1,7 +1,6 @@
 ---
 name: migrate-tasks
-description: Moves a target repo's open TASKS.md items, including Decisions (`nl:decision`) and Discovered (`nl:discovered`), into GitHub issues or Linear issues (`--to github` or `--to linear`, local to remote only), archives its checked-off items, removes TASKS.md when nothing remains, then flips taskSource. In GitHub mode it also reviews unlabeled existing issues for staleness (shared with `/nightlight:tidy-issues`, `pnpm tidy`). Every create, close, and relabel needs per-item approval.
-disable-model-invocation: true
+description: Moves a target repo's open TASKS.md items, including Decisions (`nl:decision`) and Discovered (`nl:discovered`), into GitHub issues or Linear issues (`--to github` or `--to linear`, local to remote only), archives its checked-off items, removes TASKS.md when nothing remains, then flips taskSource. In GitHub mode it also reviews unlabeled existing issues for staleness (shared with `/nightlight:tidy-issues`, `pnpm tidy`). Every create, close, and relabel needs per-item approval. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"

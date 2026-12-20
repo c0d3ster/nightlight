@@ -1,7 +1,6 @@
 ---
 name: setup
-description: For Claude Code only. Adds the `nightlight` command to your terminal by writing ~/.local/bin/nightlight, so `nightlight overnight <repo>` works without a clone. Run it once after installing the plugin; updates don't need it again.
-disable-model-invocation: true
+description: For Claude Code only. Adds the `nightlight` command to your terminal by writing ~/.local/bin/nightlight, so `nightlight overnight <repo>` works without a clone. Run it once after installing the plugin; updates don't need it again. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"

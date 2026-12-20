@@ -1,7 +1,6 @@
 ---
 name: tidy-issues
-description: Reviews all of a repo's open GitHub issues (unlabeled, queued nl:* tasks, decisions, discovered, research) against its code, merged PRs and in-flight branches, then closes the ones that shipped (including work done outside nightlight) or went stale, records partial progress, narrows or folds issues whose scope moved, and (only when labels are on) labels or relabels them into nl:* sections. Works whatever the repo's task source. Every comment, close, edit, and label needs per-item approval.
-disable-model-invocation: true
+description: Reviews all of a repo's open GitHub issues (unlabeled, queued nl:* tasks, decisions, discovered, research) against its code, merged PRs and in-flight branches, then closes the ones that shipped (including work done outside nightlight) or went stale, records partial progress, narrows or folds issues whose scope moved, and (only when labels are on) labels or relabels them into nl:* sections. Works whatever the repo's task source. Every comment, close, edit, and label needs per-item approval. Run it only when the user asks to run it now, by name or in plain words, never when they only mention it, ask about it, or say to wait.
 hooks:
   PreToolUse:
     - matcher: "Bash"
