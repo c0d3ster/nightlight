@@ -82,7 +82,7 @@ Considered and not chosen: one orchestrator session that fetches, orders and lau
 
 ### Tool names
 
-Linear's MCP server renamed its tools to PascalCase and changed several of them, so this is more than a rename. Every prompt, skill, the allowlist in `.claude/settings.json` and the tests move to the new names, and the snake_case rules are removed.
+Linear's MCP server renamed its tools to PascalCase and changed several of them, so this was more than a rename. #200 moved every prompt, skill, the allowlist in `.claude/settings.json` and the tests to the new names and removed the snake_case rules. The table records the mapping the rest of this PRD uses.
 
 | Was | Now | What changed |
 |---|---|---|
@@ -162,7 +162,7 @@ Open decision: none
 
 ### M7: PascalCase tool names
 
-Status: todo
+Status: done (#200)
 Moves every prompt, skill, `rules/overnight.md`, the `.claude/settings.json` allowlist and the tests to the new tool names per the Tool names section, and removes the snake_case rules. Status writes resolve names to state IDs, and stack-notes entries are appended with a patch.
 Acceptance: `grep -rE 'mcp__linear__[a-z_]+|\b(save_issue|save_comment|save_document|list_issues)\b'` over `.claude`, `rules`, `lib` and `overnight.sh` finds nothing. Against a disposable Linear team on the current server, `/nightlight:plan-tasks` creates a labeled issue in a milestone, a task session appends a stack-notes entry without changing earlier ones, and housekeeping moves an issue to the `review` and `done` statuses by name. Every allowed tool name matches one the server lists. `bash test/run.sh` passes.
 Depends on: none
