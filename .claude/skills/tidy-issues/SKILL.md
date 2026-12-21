@@ -18,7 +18,6 @@ hooks:
     - matcher: "Read"
       hooks:
         - type: command
-          if: "Read(//**/.env*)"
           command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
     - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
       hooks:

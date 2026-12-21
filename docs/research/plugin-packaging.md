@@ -12,7 +12,7 @@ Tags: **[live]** checked in this run with a throwaway plugin, a small model and 
 
 ### Live prototype
 
-A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, `bin/nlprobe-bin`, `lib/`, a dotfile, a root `CLAUDE.md` and `.claude/settings.json`) was loaded three ways: `--plugin-dir`, a local-directory marketplace installed into a scratch `CLAUDE_CONFIG_DIR`, and a second plugin whose manifest pointed at `.claude/skills/` and `.claude/agents/` with marketplace `source: "./"`. A separate git repo was the cwd. Everything was deleted afterwards, including the plugin data dir and two usage counters the `--plugin-dir` runs left in `~/.claude.json`.
+A scratch plugin `nlprobe` (manifest, one skill, one agent, `hooks/hooks.json`, `bin/nlprobe-bin`, `lib/`, a dotfile, a root `CLAUDE.md` and `.claude/settings.json`) was loaded three ways: `--plugin-dir`, a local-directory marketplace installed into a scratch `CLAUDE_CONFIG_DIR`, and a second plugin whose manifest pointed at `.claude/skills/` and `.claude/agents/` with marketplace `source: "./"`. A separate git repo was the cwd. Everything was deleted afterwards, including the plugin data dir and two usage counters the `--plugin-dir` runs left in Claude Code's global config file.
 
 | # | Question | Result |
 | --- | --- | --- |
