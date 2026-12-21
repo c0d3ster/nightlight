@@ -3,14 +3,14 @@
   "private": true,
   "description": "Leave a light on while you sleep. From PRD to merged PRs in Claude Code, with the coding done overnight. Explicit permission allowlists and no unreviewed merges.",
   "scripts": {
-    "nightlight": "bash nightlight.sh",
-    "plan": "bash plan.sh",
-    "discover": "bash discover.sh",
-    "prd": "bash prd.sh",
-    "migrate": "bash migrate.sh",
-    "tidy": "bash tidy.sh",
-    "overnight": "bash overnight.sh",
-    "stats": "bash stats.sh",
+    "nightlight": "bash plugin/nightlight.sh",
+    "plan": "bash plugin/plan.sh",
+    "discover": "bash plugin/discover.sh",
+    "prd": "bash plugin/prd.sh",
+    "migrate": "bash plugin/migrate.sh",
+    "tidy": "bash plugin/tidy.sh",
+    "overnight": "bash plugin/overnight.sh",
+    "stats": "bash plugin/stats.sh",
     "test": "bash test/run.sh"
   }
 }

@@ -78,15 +78,15 @@ Neither one creates symlinks, so Windows doesn't need Developer Mode.
 
 3. **For overnight runs,** run `/nightlight:setup` once in a Claude session. It writes `~/.local/bin/nightlight`, so `nightlight overnight <repo>` works in any terminal, and tells you if `~/.local/bin` isn't on your `PATH`. The command looks up the plugin's current folder each time, so plugin updates don't need it again.
 
-**Used `install.sh` before?** Run `bash install.sh --unlink` in the clone you linked from. Those links count as your personal skills, so they take the bare names ahead of the plugin. It removes only links into that clone, and the script goes away in the release after v1.0.0.
+**Used `install.sh` before?** Delete the links it made in `~/.claude/skills` and `~/.claude/agents` (the ones pointing into your clone). They count as your personal skills, so they take the bare names ahead of the plugin.
 
 ### Or run from a clone
 
-A clone lets you change the rules and permissions. Its scripts do the same as the `nightlight` command.
+A clone lets you change the rules and permissions. Its scripts do the same as the `nightlight` command. The plugin itself is the `plugin/` folder; the repo root holds the tests, docs and release setup.
 
 1. Clone this repo somewhere permanent.
-2. Run `./nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login. Nothing else is required. For optional settings, copy `.env.example` to the [state dir](#state-dir) as `.env`.
-3. Adjust `rules/overnight.md` and `.claude/settings.json` if the defaults don't fit.
+2. Run `plugin/nightlight.sh` (or any other script but `stats.sh`) from a terminal. The first run checks for the required tools and `gh` login. Nothing else is required. For optional settings, copy `.env.example` to the [state dir](#state-dir) as `.env`.
+3. Adjust `plugin/rules/overnight.md` and `plugin/.claude/settings.json` if the defaults don't fit. Keep the root `.claude/settings.json` a copy of the plugin's: sessions you start in the clone itself read that one.
 
 Scripts pull the latest nightlight before they start, but only in a clone.
 
@@ -107,14 +107,14 @@ Every script keeps its state in `~/.config/nightlight` (`$XDG_CONFIG_HOME/nightl
 To try skill or agent changes from any repo, load your clone for one session:
 
 ```bash
-claude --plugin-dir <nightlight>
+claude --plugin-dir <nightlight>/plugin
 ```
 
 The interactive scripts (`plan.sh`, `discover.sh` and so on) already do this, and turn off an installed copy for that session.
 
 ### Releasing
 
-`version` in `.claude-plugin/plugin.json` is semver. Installed copies update only when it changes, so a fix reaches users only through a release.
+`version` in `plugin/.claude-plugin/plugin.json` is semver. Installed copies update only when it changes, so a fix reaches users only through a release.
 
 [release-please](https://github.com/googleapis/release-please) does the versioning from the Angular commit messages (`.github/workflows/release.yml`):
 
@@ -129,14 +129,14 @@ Needs "Allow GitHub Actions to create and approve pull requests" on in the repo'
 
 | Command | In a clone | What it does |
 | --- | --- | --- |
-| `nightlight discover [repo] [--deep]` | `./discover.sh`, `pnpm discover` | turn the repo's memory and PRDs into task candidates (with `--deep`, also its README, code and other docs) |
-| `nightlight prd <repo> [topic]` | `./prd.sh`, `pnpm prd` | draft a PRD in `docs/prd/` with you, then open and merge a PR |
-| `nightlight plan [repo]` | `./plan.sh`, `pnpm plan` | break tasks down, number them, assign stacks |
-| `nightlight overnight [repo] [flags]` | `./overnight.sh`, `pnpm overnight` | the unattended run |
-| `nightlight nightlight [repo...] [step]` | `./nightlight.sh`, `pnpm nightlight` | the whole flow in one session: `/nightlight:nightlight` (below) |
-| `nightlight migrate <repo> --to github\|linear` | `./migrate.sh`, `pnpm migrate` | move `TASKS.md` into issues, or adopt existing issues |
-| `nightlight tidy <repo> [--labels\|--no-labels] [--unlabeled-only]` | `./tidy.sh`, `pnpm tidy` | review every open GitHub issue: close shipped or stale ones, note partial work, narrow or fold; `--labels` labels and relabels |
-| `nightlight stats [repo]` | `./stats.sh`, `pnpm stats` | cost, time and task totals |
+| `nightlight discover [repo] [--deep]` | `plugin/discover.sh`, `pnpm discover` | turn the repo's memory and PRDs into task candidates (with `--deep`, also its README, code and other docs) |
+| `nightlight prd <repo> [topic]` | `plugin/prd.sh`, `pnpm prd` | draft a PRD in `docs/prd/` with you, then open and merge a PR |
+| `nightlight plan [repo]` | `plugin/plan.sh`, `pnpm plan` | break tasks down, number them, assign stacks |
+| `nightlight overnight [repo] [flags]` | `plugin/overnight.sh`, `pnpm overnight` | the unattended run |
+| `nightlight nightlight [repo...] [step]` | `plugin/nightlight.sh`, `pnpm nightlight` | the whole flow in one session: `/nightlight:nightlight` (below) |
+| `nightlight migrate <repo> --to github\|linear` | `plugin/migrate.sh`, `pnpm migrate` | move `TASKS.md` into issues, or adopt existing issues |
+| `nightlight tidy <repo> [--labels\|--no-labels] [--unlabeled-only]` | `plugin/tidy.sh`, `pnpm tidy` | review every open GitHub issue: close shipped or stale ones, note partial work, narrow or fold; `--labels` labels and relabels |
+| `nightlight stats [repo]` | `plugin/stats.sh`, `pnpm stats` | cost, time and task totals |
 | | `bash test/run.sh`, `pnpm test` | the test suite (bash, a `gh` stub, no network; CI runs it on every PR) |
 
 - **Repo argument:** a path, including `.`, is read from where you run the command, so `nightlight overnight .` (or `<nightlight>/overnight.sh .`) works from inside any repo. A bare name resolves against `PROJECT_REPOS_DIR` when it's set, else the folder you're in.
@@ -153,7 +153,7 @@ nightlight overnight some-repo    # the unattended run
 
 ## Running overnight
 
-`nightlight overnight` runs for hours and launches its own sessions, so start it from a terminal (`nightlight overnight some-repo`, or `nightlight overnight .` from inside the repo). In a clone, use `./overnight.sh` in its place. Run it in `tmux` or a window you leave open, with sleep disabled.
+`nightlight overnight` runs for hours and launches its own sessions, so start it from a terminal (`nightlight overnight some-repo`, or `nightlight overnight .` from inside the repo). In a clone, use `plugin/overnight.sh` in its place. Run it in `tmux` or a window you leave open, with sleep disabled.
 
 From a Claude session, `/nightlight:overnight` and `/nightlight:nightlight` start the run for you with `lib/detach.sh`. On Linux and macOS it's detached, so you can close the session; they report the log path, the command that stops the run, and a refusal if the repo already has one. On Windows they open a terminal window with the live output, or print the command to run if no window can open.
 
@@ -239,7 +239,7 @@ In a Claude Code cloud session there's no `--add-dir`, so name the target or pic
 
 **Permissions outside nightlight:** skills can't ship permission rules, so each skill registers `lib/guard.sh` as a pre-tool-use hook. It only starts for `git`, `gh` and `rm` commands, `.env` reads and the few MCP tools on the deny list, so nothing else waits for it. Once a skill has run, any call in that session that matches the deny rules in `.claude/settings.json` prompts you first, even if an allow rule or auto mode would have let it through. It asks rather than refuses, so you can still merge or push in the same session after `/nightlight:discover-tasks`. Overnight runs don't rely on it: they apply the deny rules outright.
 
-- **Needs the plugin:** the hook only finds the guard when nightlight is loaded as a plugin (`claude --plugin-dir <nightlight>`). Skills linked by `install.sh` run without it, so nothing prompts beyond your own permission rules.
+- **Needs the plugin:** the hook only finds the guard when nightlight is loaded as a plugin (`claude --plugin-dir <nightlight>/plugin`). Skills linked from a clone run without it, so nothing prompts beyond your own permission rules.
 - **Allowlist:** it doesn't carry over, because a hook can't pre-approve a call. Calls it would have allowed go to auto mode's classifier, or prompt you in other modes.
 - **Subagents:** not covered. A skill's hook doesn't reach the agents it dispatches. `nightlight:pr-fixer` commits and pushes to PR branches, under your session's permission mode; the other agents only read.
 - **Managed machines:** a managed `strictPluginOnlyCustomization` setting turns skill hooks off.
