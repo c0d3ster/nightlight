@@ -20,12 +20,6 @@
     "linear"
   ],
   "icon": "./.claude-plugin/icon.png",
-  "network": {
-    "hosts": [
-      "api.github.com",
-      "api.linear.app"
-    ]
-  },
   "skills": "./.claude/skills/",
   "agents": [
     "./.claude/agents/task-scout.md",
