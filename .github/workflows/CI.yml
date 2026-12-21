@@ -27,6 +27,6 @@ jobs:
       - name: Show versions
         run: bash --version | head -n1; jq --version; git --version
       - name: Check script syntax
-        run: for f in *.sh lib/*.sh test/*.sh test/bin/gh; do bash -n "$f" || exit 1; done
+        run: for f in plugin/*.sh plugin/lib/*.sh plugin/cli/nightlight test/*.sh test/bin/gh; do bash -n "$f" || exit 1; done
       - name: Run tests
         run: bash test/run.sh

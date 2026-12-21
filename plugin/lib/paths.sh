@@ -35,11 +35,20 @@ nl_rules_copy() {
   cp "$src" "$1/overnight.md" && nl_abspath "$1" | sed 's|$|/overnight.md|'
 }
 
+# nl_clone_root: the clone holding this plugin folder, as an absolute path, or
+# fails when the plugin isn't in one (an install folder). In a clone the plugin
+# is its plugin/ subfolder, so the clone's .git (a file in a worktree) sits one
+# level up.
+nl_clone_root() {
+  local up; up="$(dirname "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)")"
+  [[ -e "$up/.git" ]] && nl_abspath "$up"
+}
+
 # nl_pull: gets the latest nightlight, run from its folder. Only a clone pulls:
-# checking for its own .git (a file in a worktree) also skips an install folder
+# checking for the clone's .git (a file in a worktree) also skips an install folder
 # that happens to sit inside some other repo.
 nl_pull() {
-  [[ -e .git ]] || return 0
+  [[ -e ../.git ]] || return 0
   git pull --quiet || echo "warn: could not pull latest nightlight rules, running with local copy"
 }
 
@@ -50,13 +59,13 @@ nl_pull() {
 # With PROJECT_REPOS_DIR unset, a clone's own scripts also try the folder beside
 # the clone, so the README quick start works on a fresh clone.
 nl_resolve_repo() {
-  local a="$1" here="${NL_CALLER_PWD:-$PWD}" nl
-  nl="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  local a="$1" here="${NL_CALLER_PWD:-$PWD}" clone
+  clone="$(nl_clone_root)" || clone=""
   if [[ "$a" == /* || "$a" =~ ^[A-Za-z]:[\\/] ]]; then nl_abspath "$a"
   elif [[ "$a" == . || "$a" == .. || "$a" == ./* || "$a" == ../* || "$a" == */* ]]; then nl_abspath "$here/$a"
-  elif [[ -e "$nl/.git" && "$a" == "$(basename "$nl")" ]]; then nl_abspath "$nl"
+  elif [[ -n "$clone" && "$a" == "$(basename "$clone")" ]]; then nl_abspath "$clone"
   elif [[ -n "${PROJECT_REPOS_DIR:-}" && -d "$PROJECT_REPOS_DIR/$a" ]]; then nl_abspath "$PROJECT_REPOS_DIR/$a"
-  elif [[ -z "${PROJECT_REPOS_DIR:-}" && -e "$nl/.git" && "$here/" == "$nl/"* && -d "$(dirname "$nl")/$a" ]]; then nl_abspath "$(dirname "$nl")/$a"
+  elif [[ -z "${PROJECT_REPOS_DIR:-}" && -n "$clone" && "$(nl_abspath "$here")/" == "$clone/"* && -d "$(dirname "$clone")/$a" ]]; then nl_abspath "$(dirname "$clone")/$a"
   else nl_abspath "$here/$a"
   fi || { echo "error: can't find repo '$a' (a path, or a folder under PROJECT_REPOS_DIR)" >&2; return 1; }
 }
@@ -70,7 +79,7 @@ nl_resolve_repo() {
 nl_repos_root() {
   local here nl top
   here="$(nl_abspath "${NL_CALLER_PWD:-$PWD}")" || return 1
-  nl="$(nl_abspath "$(dirname "${BASH_SOURCE[0]}")/..")"
+  nl="$(nl_clone_root)" || nl="$(nl_abspath "$(dirname "${BASH_SOURCE[0]}")/..")"
   # Inside a repo's subfolder, the repo is the root.
   top="$(git -C "$here" rev-parse --show-toplevel 2>/dev/null)" && top="$(nl_abspath "$top")" && here="$top"
   if [[ "$here/" != "$nl/"* && "$here" != "$(nl_abspath "$HOME")" && "$here" != / ]]; then

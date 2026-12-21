@@ -8,7 +8,7 @@
       "package-name": "nightlight",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        { "type": "json", "path": ".claude-plugin/plugin.json", "jsonpath": "$.version" }
+        { "type": "json", "path": "plugin/.claude-plugin/plugin.json", "jsonpath": "$.version" }
       ]
     }
   }

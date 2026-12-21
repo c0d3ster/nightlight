@@ -4,7 +4,7 @@
 source "$(dirname "$0")/helpers.sh"
 cd "$NL" || exit 1
 
-test_bash_n() { local f; for f in *.sh lib/*.sh test/*.sh test/bin/gh cli/nightlight; do bash -n "$f" || fail "bash -n $f"; done; }
+test_bash_n() { local f; for f in *.sh lib/*.sh ../test/*.sh ../test/bin/gh cli/nightlight; do bash -n "$f" || fail "bash -n $f"; done; }
 test_no_graphql_gh() {
   local hits
   hits="$(grep -nE 'gh (issue|pr|label|repo) (view|list|create|edit|close|comment|merge|delete)|gh api graphql' \
@@ -32,10 +32,10 @@ test_no_bash_4_syntax() {
 # References use /nightlight:<skill> and `nightlight:<agent>`, since a bare name
 # can belong to another skill. Paths (/nightlight/lib, /overnight.sh) are fine.
 BARE='(^|[^:A-Za-z0-9_-])/(nightlight|plan-tasks|discover-tasks|migrate-tasks|tidy-issues|write-prd|review-prs|housekeeping|overnight|setup)([^A-Za-z0-9.:/_-]|[.:]([^A-Za-z]|$)|$)|`(task-scout|task-investigator|pr-fixer)`'
-NAMED_FILES=(*.sh lib/*.sh cli/nightlight README.md CLAUDE.md rules/*.md .claude/skills/*/SKILL.md .claude/agents/*.md)
+NAMED_FILES=(*.sh lib/*.sh cli/nightlight README.md ../README.md CLAUDE.md ../CLAUDE.md rules/*.md .claude/skills/*/SKILL.md .claude/agents/*.md)
 test_no_bare_names() {
-  eq "$(grep -nE "$BARE" "${NAMED_FILES[@]}" | grep -vE '^README\.md:[0-9]+:The bare names still work')" "" "bare skill or agent names"
-  eq "$(grep -c '^The bare names still work' README.md)" 1 "the one README note"
+  eq "$(grep -nE "$BARE" "${NAMED_FILES[@]}" | grep -vE '^\.\./README\.md:[0-9]+:The bare names still work')" "" "bare skill or agent names"
+  eq "$(grep -c '^The bare names still work' ../README.md)" 1 "the one README note"
 }
 test_bare_name_pattern() {
   local s

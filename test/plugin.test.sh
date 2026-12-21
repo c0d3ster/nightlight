@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # The plugin and marketplace manifests, and the plugin directory's file rules
+# (everything under plugin/ is what installs and the directory get)
 # (docs/prd/plugin-packaging.md, Layout). The hook command is in guard.test.sh.
 source "$(dirname "$0")/helpers.sh"
 cd "$NL" || exit 1
-P=.claude-plugin/plugin.json M=.claude-plugin/marketplace.json
+P=.claude-plugin/plugin.json M="$REPO/.claude-plugin/marketplace.json"
 IMAGES='\.(png|jpe?g|gif|svg|webp|ico)$'
 
 test_manifests_parse() {
   jq -e . "$P" >/dev/null || fail "plugin.json invalid"
   jq -e . "$M" >/dev/null || fail "marketplace.json invalid"
   eq "$(jq -r .name "$P")" nightlight "plugin name"
-  eq "$(jq -c '[.name, (.owner.name | length > 0), .plugins]' "$M")" '["nightlight",true,[{"name":"nightlight","source":"./"}]]' "marketplace"
+  eq "$(jq -c '[.name, (.owner.name | length > 0), .plugins]' "$M")" '["nightlight",true,[{"name":"nightlight","source":"./plugin"}]]' "marketplace"
 }
 test_manifest_paths_exist() {
   local p
@@ -44,6 +45,10 @@ test_directory_file_rules() {
 # Installs copy the mode git records; a Windows checkout can't show it is wrong.
 test_guard_is_executable() {
   eq "$(git ls-files -s lib/guard.sh | cut -d' ' -f1)" 100755 "lib/guard.sh mode"
+}
+# Sessions started in a checkout of this repo read the root copy; the runner reads the plugin's.
+test_settings_copies_match() {
+  cmp -s .claude/settings.json "$REPO/.claude/settings.json" || fail "plugin/.claude/settings.json and .claude/settings.json differ"
 }
 # A package.json with a lockfile at the plugin root is held for review.
 test_no_lockfile() {

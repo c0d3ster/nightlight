@@ -5,7 +5,7 @@ source "$(dirname "$0")/helpers.sh"
 # A copy of nightlight's template in a scratch dir, with setup.sh loaded.
 # claude and gh are stubs that succeed, so CI needs neither installed or logged in.
 in_clone() {
-  mkdir -p "$TMP/nl" "$TMP/fake" && cp "$NL/.env.example" "$TMP/nl/" && cd "$TMP/nl" || return 1
+  mkdir -p "$TMP/nl" "$TMP/fake" && cp "$REPO/.env.example" "$TMP/nl/" && cd "$TMP/nl" || return 1
   printf '#!/bin/sh\nexit 0\n' > "$TMP/fake/claude"; cp "$TMP/fake/claude" "$TMP/fake/gh"; chmod +x "$TMP/fake/"*
   PATH="$TMP/fake:$PATH"
   source "$NL/lib/setup.sh" && nl_state

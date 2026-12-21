@@ -61,9 +61,10 @@ test_state_dir_location() {
 }
 test_pull_only_in_a_checkout() {
   git() { echo "git $*"; }
-  mkdir -p "$TMP/nl" && cd "$TMP/nl" || return
+  mkdir -p "$TMP/nl/plugin" && cd "$TMP/nl/plugin" || return
   eq "$(nl_pull)" "" "no .git: no pull"
-  mkdir .git; eq "$(nl_pull)" "git pull --quiet" "a clone pulls"
+  mkdir .git; eq "$(nl_pull)" "" "a .git in the plugin folder itself isn't a clone"
+  mkdir ../.git; eq "$(nl_pull)" "git pull --quiet" "a clone pulls"
   git() { return 1; }; has "$(nl_pull)" "could not pull" "a failed pull only warns"
   local f; for f in "$NL"/*.sh; do lacks "$(cat "$f")" 'git pull --quiet' "$f uses nl_pull"; done
 }

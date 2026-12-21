@@ -39,10 +39,12 @@ test_unset_repos_dir_isnt_the_filesystem_root() {
   [[ -d /tmp ]] && [[ "$(PROJECT_REPOS_DIR="" NL_CALLER_PWD="$TMP/work/here" nl_resolve_repo tmp 2>/dev/null)" != "$(nl_abspath /tmp)" ]] || fail "tmp resolved to /tmp"
 }
 test_a_clone_tries_the_folder_beside_it() {
-  mkdir -p "$TMP/c/nightlight/lib" "$TMP/c/some-repo" "$TMP/c/nightlight/.git"
-  cp "$NL/lib/paths.sh" "$TMP/c/nightlight/lib/"
-  local r; r() { PROJECT_REPOS_DIR="" NL_CALLER_PWD="$1" bash -c "source '$TMP/c/nightlight/lib/paths.sh'; nl_resolve_repo some-repo"; }
+  mkdir -p "$TMP/c/nightlight/plugin/lib" "$TMP/c/some-repo" "$TMP/c/nightlight/.git"
+  cp "$NL/lib/paths.sh" "$TMP/c/nightlight/plugin/lib/"
+  local r; r() { PROJECT_REPOS_DIR="" NL_CALLER_PWD="$1" bash -c "source '$TMP/c/nightlight/plugin/lib/paths.sh'; nl_resolve_repo \"\${2:-some-repo}\"" _ "$1" "${2:-}"; }
   eq "$(r "$TMP/c/nightlight")" "$(native "$TMP/c/some-repo")" "from the clone's folder"
+  eq "$(r "$TMP/c/nightlight/plugin")" "$(native "$TMP/c/some-repo")" "from the plugin folder"
+  eq "$(r "$TMP" nightlight)" "$(native "$TMP/c/nightlight")" "the clone's own name is the clone, not plugin/"
   r "$TMP" 2>/dev/null && fail "from elsewhere a bare name isn't looked up beside the clone"
   return 0
 }
