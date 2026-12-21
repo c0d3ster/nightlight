@@ -2,27 +2,6 @@
 name: housekeeping
 description: Catches a target repo's task list up with its merged PRs. Closes (or archives, for TASKS.md) every task whose overnight PR merged, moves Linear issues with an open PR to In Review, deletes merged stack branches, marks finished stacks done, and flags conflicting labels. Use after merging overnight PRs by hand. /nightlight:review-prs and the overnight runner follow the same steps.
 disable-model-invocation: true
-hooks:
-  PreToolUse:
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          if: "Bash(git *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(gh *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(rm *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "Read"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
 ---
 
 ## Target repo

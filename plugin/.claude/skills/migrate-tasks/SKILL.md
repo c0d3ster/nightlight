@@ -2,27 +2,6 @@
 name: migrate-tasks
 description: Moves a target repo's open TASKS.md items, including Decisions (`nl:decision`) and Discovered (`nl:discovered`), into GitHub issues or Linear issues (`--to github` or `--to linear`, local to remote only), archives its checked-off items, removes TASKS.md when nothing remains, then flips taskSource. In GitHub mode it also reviews unlabeled existing issues for staleness (shared with `/nightlight:tidy-issues`, `pnpm tidy`). Every create, close, and relabel needs per-item approval.
 disable-model-invocation: true
-hooks:
-  PreToolUse:
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          if: "Bash(git *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(gh *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(rm *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "Read"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
 ---
 
 Wrap task numbers (`#<n>`) in backticks in issue bodies, comments, commit messages and PR text, so GitHub does not autolink them to an unrelated issue. The rest of the workflow rules are in `<nl>/rules/overnight.md`.

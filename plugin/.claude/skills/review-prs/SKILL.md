@@ -2,27 +2,6 @@
 name: review-prs
 description: Reviews and merges a target repo's open PRs, stacked or not. Restacks stale PRs, answers existing CodeRabbit and human review feedback, runs the built-in /code-review on each PR, fixes what's real, tests, merges bottom-up with restacking, and closes the tracker issues whose task PR merged. Use after an overnight run, or on any batch of open PRs.
 disable-model-invocation: true
-hooks:
-  PreToolUse:
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          if: "Bash(git *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(gh *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(rm *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "Read"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
 ---
 
 ## Target repo

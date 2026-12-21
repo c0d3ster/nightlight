@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The plugin and marketplace manifests, and the plugin directory's file rules
 # (everything under plugin/ is what installs and the directory get)
-# (docs/prd/plugin-packaging.md, Layout). The hook command is in guard.test.sh.
+# (docs/prd/plugin-packaging.md, Layout).
 source "$(dirname "$0")/helpers.sh"
 cd "$NL" || exit 1
 P=.claude-plugin/plugin.json M="$REPO/.claude-plugin/marketplace.json"
@@ -42,13 +42,13 @@ test_directory_file_rules() {
   [[ -s LICENSE ]] || fail "no LICENSE"
   (( $(wc -w < README.md) >= 40 )) || fail "README under 40 words"
 }
-# Installs copy the mode git records; a Windows checkout can't show it is wrong.
-test_guard_is_executable() {
-  eq "$(git ls-files -s lib/guard.sh | cut -d' ' -f1)" 100755 "lib/guard.sh mode"
-}
 # Sessions started in a checkout of this repo read the root copy; the runner reads the plugin's.
 test_settings_copies_match() {
   cmp -s .claude/settings.json "$REPO/.claude/settings.json" || fail "plugin/.claude/settings.json and .claude/settings.json differ"
+}
+# The directory blocks hook scripts it can't follow, so skills and agents ship no hooks.
+test_no_hooks() {
+  eq "$(grep -l '^hooks:' .claude/skills/*/SKILL.md .claude/agents/*.md)" "" "frontmatter hooks"
 }
 # A package.json with a lockfile at the plugin root is held for review.
 test_no_lockfile() {
