@@ -2,27 +2,6 @@
 name: discover-tasks
 description: Turns a target repo's known work (its memory and its PRDs in docs/prd/) into task candidates and proposes additions to its TASKS.md § Discovered. With --deep, also scans its README, code, other docs and research for untracked work. Run before /nightlight:plan-tasks after writing a PRD or when task ideas have accumulated in the repo's memory.
 disable-model-invocation: true
-hooks:
-  PreToolUse:
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          if: "Bash(git *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(gh *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(rm *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "Read"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
 ---
 
 Wrap task numbers (`#<n>`) in backticks in issue bodies, comments, commit messages and PR text, so GitHub does not autolink them to an unrelated issue. The rest of the workflow rules are in `<nl>/rules/overnight.md`.

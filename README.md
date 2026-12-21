@@ -237,12 +237,9 @@ In a Claude Code cloud session there's no `--add-dir`, so name the target or pic
 
 **From inside any repo:** [install the plugin](#install-the-plugin).
 
-**Permissions outside nightlight:** skills can't ship permission rules, so each skill registers `lib/guard.sh` as a pre-tool-use hook. It only starts for `git`, `gh` and `rm` commands, `.env` reads and the few MCP tools on the deny list, so nothing else waits for it. Once a skill has run, any call in that session that matches the deny rules in `.claude/settings.json` prompts you first, even if an allow rule or auto mode would have let it through. It asks rather than refuses, so you can still merge or push in the same session after `/nightlight:discover-tasks`. Overnight runs don't rely on it: they apply the deny rules outright.
+**Permissions outside nightlight:** skills can't ship permission rules. A skill you run in your own session works under your permission mode and settings; in auto mode, Claude Code's classifier judges risky calls such as force pushes and merges. The commands (`nightlight plan` and the rest) and overnight runs start their own sessions with nightlight's allow and deny lists applied through `--settings`.
 
-- **Needs the plugin:** the hook only finds the guard when nightlight is loaded as a plugin (`claude --plugin-dir <nightlight>/plugin`). Skills linked from a clone run without it, so nothing prompts beyond your own permission rules.
-- **Allowlist:** it doesn't carry over, because a hook can't pre-approve a call. Calls it would have allowed go to auto mode's classifier, or prompt you in other modes.
-- **Subagents:** not covered. A skill's hook doesn't reach the agents it dispatches. `nightlight:pr-fixer` commits and pushes to PR branches, under your session's permission mode; the other agents only read.
-- **Managed machines:** a managed `strictPluginOnlyCustomization` setting turns skill hooks off.
+- **Subagents:** `nightlight:pr-fixer` commits and pushes to PR branches, under your session's permission mode; the other agents only read.
 
 ## Task sources
 
@@ -390,7 +387,6 @@ nightlight has no server and no telemetry. It runs on your machine, with your ow
 
 - **Claude sessions:** an overnight run starts one `claude -p` session per task, plus one for housekeeping. The interactive commands open a normal `claude` session. Like any Claude Code session, they send what they read to your model provider.
 - **Permission settings:** every session nightlight starts gets its settings through `--settings`: the allow and deny lists from `.claude/settings.json`, and an `enabledPlugins` override that turns off the installed nightlight plugin. They apply to that session only. Your own Claude settings files are never changed.
-- **The guard:** each skill registers `lib/guard.sh` as a hook, which checks later calls in that session against the deny list, on your machine. It only adds prompts and never allows anything. If it can't read its rules, it blocks the call.
 
 **What it sends**
 

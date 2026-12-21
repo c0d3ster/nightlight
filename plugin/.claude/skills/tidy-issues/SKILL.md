@@ -2,27 +2,6 @@
 name: tidy-issues
 description: Reviews all of a repo's open GitHub issues (unlabeled, queued nl:* tasks, decisions, discovered, research) against its code, merged PRs and in-flight branches, then closes the ones that shipped (including work done outside nightlight) or went stale, records partial progress, narrows or folds issues whose scope moved, and (only when labels are on) labels or relabels them into nl:* sections. Works whatever the repo's task source. Every comment, close, edit, and label needs per-item approval.
 disable-model-invocation: true
-hooks:
-  PreToolUse:
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          if: "Bash(git *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(gh *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-        - type: command
-          if: "Bash(rm *)"
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "Read"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
-    - matcher: "mcp__[Ll]inear__(Delete[A-Za-z]+|RemoveTeamMember)|mcp__[Pp]laywright__browser_(run_code_unsafe|file_upload)"
-      hooks:
-        - type: command
-          command: 'bash "${CLAUDE_PLUGIN_ROOT}/lib/guard.sh" || exit 2'
 ---
 
 ## Target repo
