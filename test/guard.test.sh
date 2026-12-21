@@ -143,7 +143,7 @@ test_hooks_cover_every_deny_rule() {
   while IFS= read -r rule; do
     case "$rule" in
       'Bash('*) rule="${rule#Bash(}"; has "$hooks" "if: \"Bash(${rule%% *} *)\"" "a hook for $rule" ;;
-      'Read(.env'*) has "$hooks" 'if: "Read(//**/.env*)"' "a hook for $rule" ;;
+      'Read(.env'*) has "$hooks" '- matcher: "Read"' "a hook for $rule"; lacks "$hooks" 'if: "Read(' "the Read hook has no path pattern" ;;
       *) [[ "$rule" =~ ^($matcher)$ ]] || fail "no hook for $rule" ;;
     esac
   done < <(jq -r '.permissions.deny[]' "$NL/.claude/settings.json" | tr -d '\r')

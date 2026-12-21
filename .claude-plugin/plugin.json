@@ -19,7 +19,7 @@
     "github",
     "linear"
   ],
-  "icon": "./docs/NightlightLogo.png",
+  "icon": "./.claude-plugin/icon.png",
   "network": {
     "hosts": [
       "api.github.com",

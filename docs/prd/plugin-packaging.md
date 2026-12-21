@@ -45,7 +45,7 @@ The repo root is both the marketplace and the plugin. Nothing moves.
 .claude-plugin/
   plugin.json        name "nightlight", displayName, version, description, author,
                      homepage, repository, license "MIT", keywords,
-                     icon "./docs/NightlightLogo.png",
+                     icon "./.claude-plugin/icon.png",
                      network { hosts: ["api.github.com", "api.linear.app"] },
                      "skills": "./.claude/skills/",
                      "agents": ["./.claude/agents/task-scout.md",
