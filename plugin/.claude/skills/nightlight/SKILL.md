@@ -29,7 +29,7 @@ Before asking, get a one-line snapshot per repo so the choice is informed: `bash
 
 Then ask (skipped when the args named a step):
 
-- **Discover** work nobody has written down → Step 3a, then plan, then the execute question.
+- **Discover** work nobody has written down, or finish draft PRDs → Step 3a, then plan, then the execute question.
 - **Plan** finished PRDs and what's already queued or discovered → Step 3b, then the execute question.
 - **Execute** the highest-priority work now → Step 4.
 
@@ -51,7 +51,7 @@ The runnable prefix is the stack's dispatchable tasks in order, up to the first 
 
 ## Step 3a: discover
 
-Run `/nightlight:discover-tasks`. Then go straight to Step 3b for the repos where discovery added anything (and any with other unplanned items). Nothing added and nothing unplanned anywhere: say so and go to Step 4 with "highest priority".
+Run `/nightlight:discover-tasks`. Then go straight to Step 3b for the repos where discovery added anything, to Discovered or to a PRD (and any with other unplanned items). Nothing added and nothing unplanned anywhere: say so and go to Step 4 with "highest priority".
 
 ## Step 3b: plan
 

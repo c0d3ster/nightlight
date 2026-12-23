@@ -28,7 +28,7 @@ Usage: `/nightlight:write-prd [repo] <topic>`, e.g. `/nightlight:write-prd lead 
 
 ## Phase 3: write and open a PR
 
-1. Write `docs/prd/<slug>.md` (`<slug>` from the title, kebab-case) with `Status: active`: my approval in Phase 2 finishes it, and `/nightlight:plan-tasks` skips a `draft`. Keep `draft` only if I say it isn't ready to plan, and `done` when every unit already shipped. Two repos: write each one, then run steps 2 to 6 per repo.
+1. Write `docs/prd/<slug>.md` (`<slug>` from the title, kebab-case) with `Status: active`: my approval in Phase 2 finishes it, and `/nightlight:plan-tasks` skips a `draft`. Keep `draft` only if I say it isn't ready to plan (`/nightlight:discover-tasks` offers to finish it later), and `done` when every unit already shipped. Two repos: write each one, then run steps 2 to 6 per repo.
 2. Resolve the default branch: `git -C <repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD` (strip `origin/`), falling back to local `main` then `master`. The current branch (`git -C <repo> branch --show-current`) doesn't match it: STOP, leave the file uncommitted, and tell me which branch it's on.
 3. Pull latest, branch off it as `docs/prd-<slug>` (append `-2`, `-3`... if taken locally or on the remote).
 4. Stage only the PRD file, any research doc I agreed to delete, and for a plan conversion the deleted plan doc and the files repointed at the PRD. Never `git add -A`.
