@@ -328,8 +328,6 @@ Setup:
 2. `claude mcp add --scope user --transport http linear https://mcp.linear.app/mcp`, then start `claude` and sign in with `/mcp`.
 3. `/nightlight:migrate-tasks --to linear` moves a `TASKS.md` over and sets `taskSource`, or add the block above to `docs/nightlight-meta.json` yourself.
 
-Upgrading from 1.0? `LINEAR_API_KEY` is no longer used. Delete it from your env files, and revoke the key in Linear if nothing else uses it.
-
 ### Migrating
 
 `pnpm migrate <repo> --to github` (or `linear`) moves open `TASKS.md` items into issues and archives the checked-off ones. Decisions become `nl:decision` issues and Discovered items `nl:discovered`. It then flips `taskSource` in a small PR.
