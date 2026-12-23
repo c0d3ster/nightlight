@@ -22,7 +22,7 @@ Then run `/nightlight:setup` once in a Claude session to add the `nightlight` te
 | Step | Skill | What happens |
 | --- | --- | --- |
 | 1. Spec it | `/nightlight:write-prd` | drafts a PRD in `docs/prd/` with you |
-| 2. Plan it | `/nightlight:discover-tasks`, `/nightlight:plan-tasks` | turns PRDs and the repo into tasks with acceptance criteria, numbered and grouped into stacks |
+| 2. Plan it | `/nightlight:plan-tasks` | turns finished PRDs and open items into tasks with acceptance criteria, numbered and grouped into stacks. `/nightlight:discover-tasks` finds more work first if you want it |
 | 3. Run it overnight | `/nightlight:overnight` | ranks the ready tasks with you, then runs one fresh session per task while you sleep, each opening its own PR |
 | 4. Review and merge | `/nightlight:review-prs` | answers review feedback, fixes and tests each PR, and merges stacks bottom-up once you approve |
 | 5. Clean up | `/nightlight:housekeeping` | closes or archives finished tasks and removes finished stacks |
@@ -129,9 +129,9 @@ Needs "Allow GitHub Actions to create and approve pull requests" on in the repo'
 
 | Command | In a clone | What it does |
 | --- | --- | --- |
-| `nightlight discover [repo] [--deep]` | `plugin/discover.sh`, `pnpm discover` | turn the repo's memory and PRDs into task candidates (with `--deep`, also its README, code and other docs) |
+| `nightlight discover [repo]` | `plugin/discover.sh`, `pnpm discover` | find work nobody has written down, in the repo's memory, README, code and docs |
 | `nightlight prd <repo> [topic]` | `plugin/prd.sh`, `pnpm prd` | draft a PRD in `docs/prd/` with you, then open and merge a PR |
-| `nightlight plan [repo]` | `plugin/plan.sh`, `pnpm plan` | break tasks down, number them, assign stacks |
+| `nightlight plan [repo]` | `plugin/plan.sh`, `pnpm plan` | turn finished PRDs and open items into tasks: broken down, numbered, stacked |
 | `nightlight overnight [repo] [flags]` | `plugin/overnight.sh`, `pnpm overnight` | the unattended run |
 | `nightlight nightlight [repo...] [step]` | `plugin/nightlight.sh`, `pnpm nightlight` | the whole flow in one session: `/nightlight:nightlight` (below) |
 | `nightlight migrate <repo> --to github\|linear` | `plugin/migrate.sh`, `pnpm migrate` | move `TASKS.md` into issues, or adopt existing issues |
@@ -146,8 +146,8 @@ Needs "Allow GitHub Actions to create and approve pull requests" on in the repo'
 
 ```bash
 nightlight prd some-repo lead map # optional: draft a PRD in docs/prd/
-nightlight discover some-repo     # optional: collect task candidates
-nightlight plan some-repo         # break down anything new or vague
+nightlight discover some-repo     # optional: find work nobody has written down
+nightlight plan some-repo         # turn finished PRDs and anything new or vague into tasks
 nightlight overnight some-repo    # the unattended run
 ```
 
@@ -189,8 +189,8 @@ Live output shows one `=== session started ===` / `=== session done ===` pair pe
 | ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/nightlight:nightlight [repo...] [step]`       | `nightlight.sh` | runs the whole flow, below                                                                                                                       |
 | `/nightlight:write-prd [repo] <topic>`          | `prd.sh`        | drafts a PRD in `docs/prd/` with you, then opens and merges a PR for it                                                                          |
-| `/nightlight:discover-tasks [--deep]`           | `discover.sh`   | proposes task candidates                                                                                                                         |
-| `/nightlight:plan-tasks`                        | `plan.sh`       | breaks tasks down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
+| `/nightlight:discover-tasks`                    | `discover.sh`   | scans the repo for work nobody has written down and proposes task candidates                                                                     |
+| `/nightlight:plan-tasks`                        | `plan.sh`       | turns finished PRDs and open items into tasks: breaks them down, assigns `#<n>` numbers, stacks (it leans toward stacking, since a wrong `solo` risks conflicting PRs) and acceptance criteria |
 | `/nightlight:migrate-tasks --to github\|linear` | `migrate.sh`    | moves `TASKS.md` into issues, or adopts existing ones                                                                                            |
 | `/nightlight:tidy-issues [--labels] [--unlabeled-only]` | `tidy.sh` | reviews all open GitHub issues (only unlabeled ones with `--unlabeled-only`, as `/nightlight:migrate-tasks` runs it) |
 | `/nightlight:overnight [repo...] [stack] [top <n>]` |             | ranks the ready tasks across repos (or takes one repo's stack in order), gets your approval on the order, and starts the run detached, or in its own window on Windows (the last step of `/nightlight:nightlight`) |
@@ -218,11 +218,11 @@ To execute, it runs `/nightlight:overnight`, which reads each repo's dispatch qu
 
 **Reviewing PRs:** `/nightlight:review-prs` covers every open PR by default, or `overnight [<date>]` for one run's. The skill is the orchestrator and owns the stack. It first restacks stale PRs (ones whose parent was rebase-merged but which were never rebased), so every PR's diff against its base is only its own work. Then it answers CodeRabbit and human review feedback, so the review doesn't repeat it. Next it runs the built-in `/code-review` on each PR, drops duplicates and checks the task's acceptance criteria itself. A `nightlight:pr-fixer` fixes what's real, one PR at a time. Merging goes bottom-up through `lib/pr-review.sh merge`, which retargets and restacks the PRs above each one. Feedback from authors without write access, other than known review bots (`NIGHTLIGHT_REVIEW_BOTS`), is ignored.
 
-**Where tasks come from:** write a PRD with `/nightlight:write-prd`, merge it, then run `/nightlight:discover-tasks`.
+**Where tasks come from:** write a PRD with `/nightlight:write-prd`, then run `/nightlight:plan-tasks`.
 
-- **Default:** discover reads the known work: the repo's Claude memory and every PRD in `docs/prd/` not marked `done`. Each PRD unit becomes a candidate with its stack, dependencies and open decision. `/nightlight:plan-tasks` keeps a `PRD: docs/prd/<file> <unit>` reference on every task, which is how a later discover knows the unit is tracked.
-- **`--deep`:** also checks README claims against the code, TODOs and skipped tests, other plan and spec docs with how much is implemented, and whether PRD units are already built. Research docs are always opt-in; you pick them from a list.
-- **Two repos:** one PRD per repo, each listing only its own units and linking the other. A unit that waits on the other repo stays in Discovered until that work lands.
+- **PRDs:** plan reads every PRD in `docs/prd/` that isn't marked `draft` or `done`. Each unit not yet tracked becomes a task with its stack, dependencies and open decision. The task keeps a `PRD: docs/prd/<file> <unit>` reference, which is how a later plan knows the unit is tracked. Units the code already covers are listed, not planned.
+- **Discover:** `/nightlight:discover-tasks` looks for work nobody has written down: the repo's Claude memory, README claims that no longer match the code, TODOs and skipped tests, and plan and spec docs with how much is implemented. It leaves out what a PRD already covers. Research docs are opt-in; you pick them from a list. It reads the whole repo, so it uses more of your plan than planning from a PRD.
+- **Two repos:** one PRD per repo, each listing only its own units and linking the other. A unit that waits on the other repo stays in its PRD until that work lands.
 
 The skills use three subagents, `nightlight:task-scout`, `nightlight:task-investigator` and `nightlight:pr-fixer`, which live in `.claude/agents/`.
 

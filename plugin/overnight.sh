@@ -53,6 +53,7 @@ nl_pull
 
 source lib/setup.sh && nl_setup
 source lib/task-source.sh
+source lib/prd.sh
 source lib/test-cmd.sh
 source lib/settings.sh
 source lib/git.sh
@@ -1142,6 +1143,8 @@ run_repo() {
     echo "error: --stop-after needs numeric task ids, and this task source uses opaque ids"; return 1
   fi
 
+  # Before the skips: a repo with a new PRD and no tasks still needs planning.
+  [[ "$DRY_RUN" != 1 ]] || nl_prd_note "$repo_path" "$name"
   [[ "$TASK_SOURCE" != local || -f "$tasks" ]] || { echo "skip: $name (no TASKS.md)"; return 0; }
   if [[ "$DRY_RUN" != 1 ]]; then NL_LINEAR_WAIT=1 NL_LINEAR_USAGE="$NL_RULES_DIR/linear-usage"; : > "$NL_LINEAR_USAGE"; fi
   progress "$name: checking the task source ($TASK_SOURCE)"

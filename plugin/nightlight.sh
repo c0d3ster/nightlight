@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: pnpm nightlight [repo...] [stack] [discover|plan|execute|overnight] [--deep]
+# usage: pnpm nightlight [repo...] [stack] [discover|plan|execute|overnight]
 #   Opens an interactive session running /nightlight:nightlight: migrates repos
 #   that have never used nightlight, asks whether to discover, plan, or execute (and
 #   chains from there), ranks open tasks by priority across repos for your
@@ -10,7 +10,6 @@
 #   stack:   with one repo, check that stack is ready (plans, blocks,
 #            decisions), then run just its runnable tasks
 #   step:    start at that step instead of being asked (overnight = execute)
-#   --deep:  passed to discover
 set -e
 
 NL_CALLER_PWD="${NL_CALLER_PWD:-$PWD}"
@@ -26,7 +25,7 @@ ARGS=""
 DIRS=()
 for arg in "$@"; do
   case "$arg" in
-    --deep|discover|plan|execute|overnight) ARGS="$ARGS $arg" ;;
+    discover|plan|execute|overnight) ARGS="$ARGS $arg" ;;
     --*) echo "unknown flag: $arg"; exit 1 ;;
     # Not a repo: a stack name, passed to the skill (which asks if it isn't one).
     *) if d="$(nl_resolve_repo "$arg" 2>/dev/null)"; then DIRS+=("$d"); else ARGS="$ARGS $arg"; fi ;;
