@@ -101,7 +101,7 @@ Linear's MCP server renamed its tools to PascalCase and changed several of them,
 
 ### Docs and plugin
 
-README and `rules/overnight.md` describe the MCP setup only, and the README tells 1.0 users to delete and revoke the old key.
+README and `rules/overnight.md` describe the MCP setup only.
 
 ## Milestones
 
