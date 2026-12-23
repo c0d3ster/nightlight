@@ -99,7 +99,7 @@ The directory's security scan fails plugins that send data to undisclosed places
 
 - the `claude -p` sessions the runner starts, and the `--settings` file it passes to them, which carries the allow and deny lists and the `enabledPlugins` override, without touching the user's own settings files;
 - GitHub REST calls through `gh api`, plus git pushes to the target repo's `origin`;
-- Linear GraphQL calls through `curl` to `api.linear.app` with `LINEAR_API_KEY` from the state dir's `.env`, and tracker writes through the Linear MCP server;
+- Linear reads and writes through the Linear MCP server (see [`linear-without-api-key.md`](linear-without-api-key.md));
 - `/nightlight:setup` writing `~/.local/bin/nightlight`;
 - the state dir and what's in it;
 - that the guard only adds prompts and never allows anything.
@@ -171,7 +171,7 @@ Open decision: none
 ### M6: Runner state outside the install folder
 
 Status: todo
-Every script reads `.env` from, and writes `logs/`, `stats/`, the lock and the status ledger to, the state dir in the Runner section. `lib/env.sh` looks for `LINEAR_API_KEY` there instead of in nightlight's own folder. The scripts skip `git pull` when nightlight's folder isn't a git checkout. A clone with an existing `.env`, `logs/` or `stats/` gets a one-line notice with the command to move them.
+Every script reads `.env` from, and writes `logs/`, `stats/`, the lock and the status ledger to, the state dir in the Runner section. The scripts skip `git pull` when nightlight's folder isn't a git checkout. A clone with an existing `.env`, `logs/` or `stats/` gets a one-line notice with the command to move them.
 Acceptance:
 - A test copies the repo to a read-only folder outside git and runs `overnight.sh` there against a fixture repo with the `gh` stub. It writes nothing inside the copy, its logs and stats land in the state dir, and it doesn't try to pull.
 - `stats.sh` reads the state dir.

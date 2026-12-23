@@ -690,6 +690,10 @@ This task is GitHub issue \`#$num\`; the text above is a synthesized snapshot. R
     p="$p
 
 This task is Linear issue \`$num\`; the text above is a synthesized snapshot. Read full detail and comments with the Linear MCP tool RetrieveEntities (select the issue's comments). Reference the issue as \`$num\` in backticks in the PR body, never use a closing keyword or Linear magic word (closing is housekeeping's job), never edit the issue, and never set status labels (nl:blocked, nl:needs-human) yourself; report status via TASK_RESULT only."
+    local started; started="$(ts_linear_started_prompt "$num")"
+    [[ -z "$started" ]] || p="$p
+
+$started"
   fi
 
   if [[ -d "${repo_path:-}/.claude" ]]; then
@@ -792,33 +796,6 @@ For each entry whose issue has no PR, or only PRs closed unmerged: read it with 
   printf '%s' "$p"
 }
 
-# Scans a dispatch attempt's raw NDJSON for the most recent rate_limit_event
-# and decides whether it reflects a hard block on the rolling five-hour usage
-# window -- every session emits this event, blocked or not, so presence alone
-# means nothing. rate_limit_info.status is one of "allowed", "allowed_warning"
-# (approaching the limit, still succeeding), or "rejected" (the actual 429);
-# only "rejected" counts. Scoped to rateLimitType == "five_hour" on purpose --
-# a seven_day/weekly block isn't something an unattended run should sleep
-# through, so that's left to the caller's normal failure handling instead.
-# Sets RATE_LIMIT_RESETS_AT (plain, non-local -- this function's return value)
-# to the reported resetsAt (unix seconds) when blocked, or "" otherwise.
-check_rate_limit_block() {
-  local raw_log="$1"
-  RATE_LIMIT_RESETS_AT=""
-
-  local info
-  info="$(jq -c 'select(.type == "rate_limit_event") | .rate_limit_info' 2>/dev/null < "$raw_log" | tail -n1)"
-  [[ -z "$info" || "$info" == "null" ]] && return 0
-
-  local status rate_type resets_at
-  status="$(jq -r '.status // ""' <<< "$info")"
-  rate_type="$(jq -r '.rateLimitType // ""' <<< "$info")"
-  resets_at="$(jq -r '.resetsAt // empty' <<< "$info")"
-
-  [[ "$status" == "rejected" && "$rate_type" == "five_hour" && -n "$resets_at" ]] && RATE_LIMIT_RESETS_AT="$resets_at"
-  return 0
-}
-
 # Runs one claude -p subprocess with the given prompt against repo_path,
 # streaming it live (through format-stream.jq) and appending it to the run's
 # combined raw/readable/stderr logs. Sets DISPATCH_TMP_RAW (a plain, non-local
@@ -898,13 +875,8 @@ Shell: the target repo is $repo_path. Write every path in commands exactly in th
     fi
 
     pause_retries=$((pause_retries+1))
-    local resume_at wait_s human_time
-    resume_at=$((RATE_LIMIT_RESETS_AT + 60))
-    wait_s=$((resume_at - $(date +%s)))
-    human_time="$(date -d "@$resume_at" 2>/dev/null || date -r "$resume_at" 2>/dev/null || echo "unix:$resume_at")"
-    echo "pausing: five-hour usage window exhausted (pause-retry $pause_retries/3), resuming ~$human_time"
     rm -f "$DISPATCH_TMP_RAW"
-    [[ "$wait_s" -gt 0 ]] && sleep "$wait_s"
+    rate_limit_sleep "$pause_retries"
   done
 
   return "$claude_status"
@@ -1141,15 +1113,16 @@ LINEAR_LEDGER=""
 queue_linear_tasks() {
   local ledger="$1" repo_path="$2"; shift 2
   [[ -n "$(ts_linear_status_for queued)" ]] || return 0
-  local rec id stack n=0
+  local rec id stack n=0 ids=()
   for rec in "$@"; do
     IFS=$'	' read -r id stack _ <<< "$rec"
     [[ -z "$STACK" || "$stack" == "$STACK" ]] || continue
     [[ -z "$LIMIT" || "$n" -lt "$LIMIT" ]] || break
     [[ -z "$(find_task_pr "$repo_path" "$id" 2>/dev/null)" ]] || continue
-    ts_linear_move "$ledger" "$id" queued
+    ids+=("$id")
     n=$((n+1))
   done
+  [[ ${#ids[@]} -eq 0 ]] || ts_linear_queue "$ledger" "${ids[@]}"
 }
 
 # Timestamped progress line, so a stalled step shows where it stopped.
@@ -1170,6 +1143,7 @@ run_repo() {
   fi
 
   [[ "$TASK_SOURCE" != local || -f "$tasks" ]] || { echo "skip: $name (no TASKS.md)"; return 0; }
+  if [[ "$DRY_RUN" != 1 ]]; then NL_LINEAR_WAIT=1 NL_LINEAR_USAGE="$NL_RULES_DIR/linear-usage"; : > "$NL_LINEAR_USAGE"; fi
   progress "$name: checking the task source ($TASK_SOURCE)"
   local elig=0; ts_is_eligible "$repo_path" || elig=$?
   [[ $elig -ne 1 ]] || { echo "skip: $name (no open tasks)"; return 0; }
@@ -1452,6 +1426,15 @@ $task_result"
   update_stats "$name" "$DISPATCH_TMP_RAW"
   accumulate_session
   rm -f "$DISPATCH_TMP_RAW"
+
+  # The short sessions that read or queued Linear cost something too.
+  local usage
+  while IFS= read -r usage; do
+    [[ -n "$usage" ]] || continue
+    printf '%s\n' "$usage" > "$NL_LINEAR_USAGE.one"
+    update_stats "$name" "$NL_LINEAR_USAGE.one"
+    accumulate_session
+  done < "$NL_LINEAR_USAGE"
 
   local tasks_json; tasks_json="$(printf '%s\n' "${session_task_entries[@]}" | jq -s '.')"
   record_session_totals "$name" "$session_calls" "$session_cost" "$session_duration" "$session_turns" "$session_cache_read" "$session_cache_creation" "$session_input" "$session_output" "$tasks_json"

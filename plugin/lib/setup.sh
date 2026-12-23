@@ -42,6 +42,8 @@ nl_setup() {
     [[ ! -f .env ]] || { echo "error: no .env in $NL_STATE yet. Run the command above, then try again." >&2; exit 1; }
     return 0
   fi
-  set -a; source "$NL_STATE/.env"; set +a
+  # Only its two settings are exported: whatever else is in there stays out of
+  # the claude sessions this process starts.
+  source "$NL_STATE/.env"; export PROJECT_REPOS_DIR NIGHTLIGHT_MODEL
   [[ -z ${PROJECT_REPOS_DIR:-} || -d $PROJECT_REPOS_DIR ]] || { echo "error: PROJECT_REPOS_DIR ($PROJECT_REPOS_DIR) isn't a folder. Fix it in $NL_STATE/.env" >&2; exit 1; }
 }
