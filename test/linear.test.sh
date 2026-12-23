@@ -17,7 +17,7 @@ issue() { # issue <n> <title> <status> <type> <priority> <created> <label>...
   shift 6; for l; do printf '   -\n    id: x\n    name: %s\n' "$l"; done
   printf '  comments: []\n'
 }
-page() { printf 'generatedFilter: {"and":[]}\ntotalCount: %s\npage:\n offset: %s\n count: %s\n%s:\n' "$1" "$2" "$3" "$4"; }
+page() { printf 'generatedFilter: {"and":[]}\npage:\n offset: %s\n count: %s\n hasMore: %s\n%s:\n' "$1" "$2" "$3" "$4"; } # <offset> <count> <hasMore> <key>
 USER_TEXT=$'user:\n id: u1\n name: Someone'
 TEAM_TEXT=$'entities:\n -\n  id: '"$T"$'\n  type: Team\n  key: ENG\n  issueStates:\n   -\n    id: st-todo\n    name: Todo\n   -\n    id: st-prog\n    name: In Progress\n  entityName: Team'
 
@@ -52,12 +52,12 @@ for f in "$TMP"/s/p*; do ok ListIssues "$(given ListIssues | jq -c --argjson s "
 P
 }
 backlog() {
-  { page 7 0 4 issues
+  { page 0 4 true issues
     issue 1 'First: a title, with "quotes"' Backlog backlog 'No priority' 1 nl:agent-ready nl:stack:auth
     issue 2 'Inherits auth' Backlog backlog Low 2 nl:verify
     issue 3 'Urgent solo' Todo unstarted Urgent 3 'Kind › nl:agent-ready' nl:stack:solo
     issue 4 'Blocked' Backlog backlog Urgent 4 nl:agent-ready nl:blocked; } > "$TMP/s/p0"
-  { page 7 4 3 issues
+  { page 4 3 false issues
     issue 5 'Found' Backlog backlog 'No priority' 5 nl:discovered
     issue 6 'Solo, no priority' Backlog backlog 'No priority' 6 nl:research nl:stack:solo
     issue 7 'Needs you' Backlog backlog High 7 nl:agent-ready nl:needs-human; } > "$TMP/s/p4"
@@ -70,6 +70,14 @@ test_mcp_snapshot_lists_in_order() {
   eq "$(ts_list_tasks x "$TMP/out" | cut -f1,2 | tr '\t' ' ')" "$ORDER"
   eq "$(ts_discovered_count x)" 1; eq "$(wc -l < "$TMP/args" | tr -d ' ')" 1 "one session per run"
   eq "$(cat "$TMP/out/0002-ENG-1.task")" $'- [ ] ENG-1 [stack: auth] First: a title, with "quotes"\n\nDo 1.\n\n status: Done\n-' "text verbatim, and fake fields inside it stay text"
+}
+test_mcp_json_results() { # the server also answers in plain JSON
+  stub_claude; backlog; play_issues; local f
+  for f in "$TMP"/s/p*; do
+    jq -Rsc "$(cat "$NL/lib/linear-mcp.jq") parse_text | .page |= {offset: (.offset | tonumber), count: (.count | tonumber), hasMore: (.hasMore == \"true\")}" < "$f" > "$TMP/j" && mv "$TMP/j" "$f"
+  done
+  has "$(cat "$TMP/s/p4")" '"hasMore":false'
+  eq "$(ts_list_tasks x "$TMP/out" | cut -f1,2 | tr '\t' ' ')" "$ORDER"
 }
 test_mcp_session_is_locked_down() {
   stub_claude; backlog; play_issues; ts_linear_fetch
@@ -85,11 +93,14 @@ fails_with() { # fails_with <text>: the read fails with exit 2 and dispatches no
 }
 test_incomplete_or_altered_reads_fail() {
   stub_claude; backlog; play_issues
-  mv "$TMP/s/p4" "$TMP/p4"; fails_with "read 4 of 7 tasks"
-  head -n 40 "$TMP/p4" > "$TMP/s/p4"; fails_with "read 4 of 7 tasks"      # page cut off
+  mv "$TMP/s/p4" "$TMP/p4"; fails_with "read only the first 4 tasks"
+  head -n 40 "$TMP/p4" > "$TMP/s/p4"; fails_with "read only the first 4 tasks" # page cut off
   sed '$d' "$TMP/p4" > "$TMP/s/p4"; fails_with "ENG-7 came back without its comments" # inside the last issue
-  sed 's/^totalCount: 7/totalCount: 8/' "$TMP/p4" > "$TMP/s/p4"; fails_with "changed while"
-  echo "result too large, saved to a file" > "$TMP/s/p4"; fails_with "read 4 of 7 tasks"
+  sed 's/^ offset: 4/ offset: 5/' "$TMP/p4" > "$TMP/s/p4"; fails_with "read only the first 4 tasks" # a gap
+  sed 's/^ hasMore: false/ hasMore: true/' "$TMP/p4" > "$TMP/s/p4"; fails_with "read only the first 7 tasks"
+  sed 's/^ hasMore: false//' "$TMP/p4" > "$TMP/s/p4"; fails_with "read only the first 7 tasks"
+  sed 's/^ offset: 4/ offset: 3/' "$TMP/p4" > "$TMP/s/p4"; fails_with "changed while"
+  echo "result too large, saved to a file" > "$TMP/s/p4"; fails_with "read only the first 4 tasks"
   cp "$TMP/p4" "$TMP/s/p4"; TS_LINEAR_SNAPSHOT=""; ts_is_eligible x || fail "whole again"
   # A call with another filter or team doesn't count.
   sed -i.bak "s/'\.skip = \$s'/'.skip = \$s | .filter.labels = {\"\$any\": [\"x\"]}'/" "$TMP/play"; fails_with "couldn't read tasks"
@@ -145,7 +156,7 @@ ok GetCurrentUser '{}' "$USER_TEXT"
 ok ListDocuments "$(given ListDocuments)" "$(cat "$TMP/s/docs")"
 ok RetrieveEntities '{"entities":[{"type":"Document","id":"d1"}],"selectByType":{"Document":{"title":true,"body":true}}}' $'entities:\n -\n  id: d1\n  type: Document\n  title: [done] stack-notes: ui\n  body: |\n   ## ENG-1 One\n   \n   Branch: overnight/a\n  headings:\n   - https://x/y#z\n  entityName: Document'
 P
-  { page 3 0 3 documents; printf ' -\n  id: d1\n  title: [done] stack-notes: ui\n  parent:\n   id: p\n   type: Project\n   name: P\n   teams:\n    -\n     id: %s\n     key: ENG\n -\n  id: d2\n  title: stack-notes: ui\n  parent:\n   id: o\n   type: Team\n   key: OPS\n -\n  id: d3\n  title: Other\n  parent: null\n' "$T"; } > "$TMP/s/docs"
+  { page 0 3 false documents; printf ' -\n  id: d1\n  title: [done] stack-notes: ui\n  parent:\n   id: p\n   type: Project\n   name: P\n   teams:\n    -\n     id: %s\n     key: ENG\n -\n  id: d2\n  title: stack-notes: ui\n  parent:\n   id: o\n   type: Team\n   key: OPS\n -\n  id: d3\n  title: Other\n  parent: null\n' "$T"; } > "$TMP/s/docs"
   ts_stack_notes_export x "$TMP/n" ui || fail "export"
   eq "$(cat "$TMP/n/ui.md")" $'## ENG-1 One\n\nBranch: overnight/a'; eq "$(cat "$TMP/n/ui.ref")" 'document d1, currently titled "[done] stack-notes: ui"'
   ts_stack_notes_export x "$TMP/n2" api || fail "no notes yet is fine"; eq "$(ls "$TMP/n2")" ""
@@ -169,9 +180,15 @@ test_stats() {
   play <<'P'
 ok GetCurrentUser '{}' "$USER_TEXT"
 ok RetrieveEntities "$(given RetrieveEntities)" "$TEAM_TEXT"
-n=0; while IFS= read -r c; do n=$((n+1)); ok ListIssues "$c" "totalCount: $((n == 1 ? 26 : n == 2 ? 29 : 3))"; done < <(given ListIssues)
+n=0; while IFS= read -r c; do n=$((n+1)); t=$((n == 1 ? 56 : n == 2 ? 59 : 3))
+  for ((s = 0; s < t; s += 50)); do
+    ok ListIssues "$(jq -c --argjson s $s '.skip = $s' <<< "$c")" "$(jq -cn --argjson t $t --argjson s $s '[range($s; [$t, $s + 50] | min) | {id: "i\(.)"}] | {page: {offset: $s, count: length, hasMore: ($s + length < $t)}, issues: .}')"
+  done
+done < <(given ListIssues)
 P
-  eq "$(cd "$TMP/repos" && bash "$NL/stats.sh" app | jq -c .tasks)" '{"source":"linear","overnight":26,"manual":3,"blocked":3}'
+  eq "$(cd "$TMP/repos" && bash "$NL/stats.sh" app | jq -c .tasks)" '{"source":"linear","overnight":56,"manual":3,"blocked":3}'
+  eq "$(cd "$TMP" && bash "$NL/stats.sh" "$TMP/repos/app" | jq -c '[.sessions, .tasks.overnight]')" '[1,56]' "by path"
+  eq "$(cd "$TMP/repos/app" && bash "$NL/stats.sh" . | jq -c '[.sessions, .tasks.overnight]')" '[1,56]' "from inside it"
   play <<< "bad GetCurrentUser '{}' no"
   eq "$(cd "$TMP/repos" && bash "$NL/stats.sh" app 2>"$TMP/e" | jq -c .tasks.overnight)" '"n/a"'; has "$(cat "$TMP/e")" "warn: app: no Linear task counts: "
   eq "$(grep -c . "$TMP/e")" 1 "one line"; eq "$(cd "$TMP/repos" && bash "$NL/stats.sh" 2>/dev/null | jq -c '[.sessions, .tasks.repos_counted]')" "[1,0]" "the rest still prints"

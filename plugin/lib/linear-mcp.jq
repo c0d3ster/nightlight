@@ -48,18 +48,22 @@ def calls:
 # The parsed results of the good calls to $tool whose input passes f.
 def results($tool; f): map(select(.ok and .name == $tool and (.input | f)) | .text | (try parse_text catch null) | select(. != null));
 
-# All of a paged list under key $k, or an error unless every item is there.
-# A page that was cut off doesn't match its own count and is ignored, so its
-# items count as missing unless another call got them.
+# All of a paged list under key $k, or an error unless every item is there: the
+# pages must join up from 0 to one that says nothing follows it (the server
+# gives no total). A page that was cut off doesn't match its own count and is
+# ignored, so its items count as missing unless another call got them.
 def paged($tool; f; $k; $what):
-  [results($tool; f)[] | {total: (.totalCount | tonumber?), items: (.[$k] | if . == null then [] else . end), count: (.page.count | tonumber?)}
-    | select(.total != null and (.items | type) == "array" and (.items | length) == .count)] as $pages
-  | ([$pages[].total] | unique) as $totals
+  [results($tool; f)[] | {off: (.page.offset | tonumber?), count: (.page.count | tonumber?), more: (.page.hasMore | tostring),
+      items: (.[$k] | if . == null then [] else . end)}
+    | select((.items | type) == "array" and (.items | length) == .count)] as $pages
+  | (reduce ($pages | sort_by(.off))[] as $p (0; if $p.off <= . then ([., $p.off + $p.count] | max) else . end)) as $reach
+  | ([$pages[] | select(.more == "false") | .off + .count] | unique) as $ends
+  | ([$pages[].items[]] | unique_by(.id)) as $all
   | if $pages == [] then error("couldn't read \($what)")
-    elif ($totals | length) > 1 then error("\($what) changed while they were being read, run it again")
-    else ([$pages[].items[]] | unique_by(.id)) as $all
-      | if ($all | length) != $totals[0] then error("read \($all | length) of \($totals[0]) \($what)") else $all end
-    end;
+    elif ($ends | length) > 1 then error("\($what) changed while they were being read, run it again")
+    elif $ends == [] or $ends[0] > $reach then error("read only the first \($reach) \($what)")
+    elif ($all | length) != $ends[0] then error("\($what) changed while they were being read, run it again")
+    else $all end;
 
 def signed_in: any(results("GetCurrentUser"; true)[]; (.user.id? // .id?) != null);
 
@@ -98,8 +102,8 @@ def notes($t; $only; $select):
   | ([$c | results("RetrieveEntities"; .selectByType.Document.body == true)[] | .entities[]? | select(has("body")) | {key: .id, value: .body}] | from_entries) as $bodies
   | map(.id as $id | if $bodies | has($id) then . + {content: ($bodies[$id] // "")} else error("couldn't read document \(.title)") end);
 
-# The total of a ListIssues call made with exactly filter $f on team $t.
+# How many issues match exactly filter $f on team $t.
 def count($t; $f):
   team($t).id as $id
-  | [results("ListIssues"; .view.type == "Team" and .view.teamId == $id and .view.facet == "all" and .view.includeSubTeams == false and .filter == $f)[] | .totalCount | tonumber?][-1]
-  // error("couldn't count issues");
+  | paged("ListIssues"; .view.type == "Team" and .view.teamId == $id and .view.facet == "all" and .view.includeSubTeams == false and .filter == $f; "issues"; "counted issues")
+  | length;
