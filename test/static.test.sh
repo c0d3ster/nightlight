@@ -24,6 +24,12 @@ test_prd_contract() {
   for f in plan-tasks write-prd; do has "$(cat ".claude/skills/$f/SKILL.md")" "$ref" "$f PRD reference"; done
 }
 
+# discover finishes the drafts plan skips, and writes PRD gaps as units.
+test_discover_covers_drafts() {
+  has "$(cat .claude/skills/discover-tasks/SKILL.md)" '.claude/skills/write-prd/SKILL.md` as a revision' "discover finishes drafts through write-prd"
+  has "$(cat .claude/agents/task-scout.md)" '## Draft PRDs' "the scout reports drafts"
+}
+
 # Macs ship bash 3.2. CI runs the suite on it; this catches the common slips here.
 test_no_bash_4_syntax() {
   eq "$(grep -nE '(^|[^a-z])(mapfile|readarray|coproc)[[:space:]]|(declare|local|typeset) -[a-zA-Z]*[An]|(,,?|\^\^?|@[QEPAKa])\}|\|&|&>>|wait -n|\[\[ -v ' *.sh lib/*.sh cli/nightlight | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#')" "" "needs bash 4"
