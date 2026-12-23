@@ -1,7 +1,7 @@
 {
   "name": "nightlight",
   "displayName": "nightlight",
-  "version": "1.0.1",
+  "version": "0.1.0",
   "description": "For Claude Code only: write a PRD, plan it into small stacked tasks, run them overnight as unattended sessions that open reviewable PRs, then review and merge them with you. Nothing merges without your approval.",
   "author": {
     "name": "c0d3ster",
