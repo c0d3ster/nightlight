@@ -8,12 +8,11 @@ disable-model-invocation: true
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. Run scripts from `<nl>` by absolute path, never relative to the cwd.
 
-Args, in any order and all optional: `/nightlight:nightlight [repo...] [stack] [discover|plan|execute|overnight] [--deep]`.
+Args, in any order and all optional: `/nightlight:nightlight [repo...] [stack] [discover|plan|execute|overnight]`.
 
 - **Repos:** each name is a sibling checkout's folder name or a path, and narrows the run to those repos. With none named, the repo set is, in order: the attached --add-dirs (each git checkout is one repo; a folder whose immediate subdirectories are git checkouts means every one of them); else the current working directory's repo when it is a git checkout other than `<nl>`; else every git checkout in the current folder, or beside `<nl>` when that is a clone (it has a `.git`; an installed copy sits in the plugin cache). Resolve each repo to an absolute path.
 - **Stack:** a word that is not a step or a repo, given with exactly one repo, is a stack name in that repo (`/nightlight:nightlight c0d3ster lead-map`). It replaces Step 2 with the Stack readiness step below. A word that is none of these: say so and ask, never guess.
 - **Step:** quick-starts the flow at that point and skips the Step 2 question: `discover` → Step 3a, `plan` → Step 3b, `execute` or `overnight` → Step 4. Only `execute`/`overnight` (or picking Execute in Step 2) goes to ranking without the execute question; every other path asks first. Step 1 (fresh repos) still runs first, for the repos in scope only.
-- `--deep` is passed to discover.
 
 This skill orchestrates; the other skills do the work. Running a skill (as in `/nightlight:plan-tasks`) below means: read `<nl>/.claude/skills/<skill>/SKILL.md` and follow it, with the repo set given here as its attached repos (one repo: single-repo mode; several: its multi-repo mode, without re-asking which repos). Every approval and confirmation those skills ask for still applies; never skip or batch them. Announce each step in one line before starting it. Keep a running list of the task ids each step plans (per repo) for Step 4.
 
@@ -26,19 +25,19 @@ A repo is fresh when it has no `docs/nightlight-meta.json`: it has never been pl
 
 ## Step 2: choose the entry point
 
-Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call with a 10-minute timeout (a Linear repo is read through a short claude session). Step 3b reuses this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line as that repo's unplanned count (`skip:` lines say why a repo or task is out). Show it as a short table: repo, ready, unplanned.
+Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call with a 10-minute timeout (a Linear repo is read through a short claude session). Step 3b reuses this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line toward that repo's unplanned count (Discovered items and PRD units). A `prds: <repo> has N ...` line (GitHub and Linear repos) counts PRD units that may already be tracked: look up their references as `/nightlight:plan-tasks` does (PRD units, step 3) and add the untracked ones; plan-tasks can reuse the result. `skip:` lines say why a repo or task is out. Show it as a short table: repo, ready, unplanned.
 
 Then ask (skipped when the args named a step):
 
-- **Discover** new work → Step 3a, then plan, then the execute question.
-- **Plan** what's already queued or discovered → Step 3b, then the execute question.
+- **Discover** work nobody has written down → Step 3a, then plan, then the execute question.
+- **Plan** finished PRDs and what's already queued or discovered → Step 3b, then the execute question.
 - **Execute** the highest-priority work now → Step 4.
 
 Recommend one: Plan when any repo has unplanned items, Execute when there are ready tasks and nothing unplanned, Discover when nothing is ready or unplanned.
 
 ## Stack readiness (stack arg only)
 
-Unlike `overnight.sh --stack`, which dispatches whatever open tasks carry the tag, this makes sure the stack can actually be worked first. Gather, in one turn: the stack's dispatchable tasks (`bash <nl>/overnight.sh <repo> --stack <stack> --dry-run`), and every other item that belongs to it: `[!]`/`[/]` lines tagged with it and `## Discovered` or Decisions items with `Proposed stack: <stack>` (local `TASKS.md`), or every open issue labeled `nl:stack:<stack>` plus `nl:discovered` issues whose body proposes it (GitHub `gh api`, Linear `ListIssues`). Nothing anywhere: say the stack doesn't exist in this repo, list the stacks that do, and ask.
+Unlike `overnight.sh --stack`, which dispatches whatever open tasks carry the tag, this makes sure the stack can actually be worked first. Gather, in one turn: the stack's dispatchable tasks (`bash <nl>/overnight.sh <repo> --stack <stack> --dry-run`), and every other item that belongs to it: `[!]`/`[/]` lines tagged with it and `## Discovered` or Decisions items with `Proposed stack: <stack>` (local `TASKS.md`), or every open issue labeled `nl:stack:<stack>` plus `nl:discovered` issues whose body proposes it (GitHub `gh api`, Linear `ListIssues`), and every untracked PRD unit whose PRD's `Stacks:` line puts it in the stack. Nothing anywhere: say the stack doesn't exist in this repo, list the stacks that do, and ask.
 
 Show the stack in order with each member's state, then resolve, in this order:
 
@@ -52,11 +51,11 @@ The runnable prefix is the stack's dispatchable tasks in order, up to the first 
 
 ## Step 3a: discover
 
-Run `/nightlight:discover-tasks [--deep]`. Then go straight to Step 3b for the repos where discovery added anything (and any with older unplanned items). Nothing added and nothing unplanned anywhere: say so and go to Step 4 with "highest priority".
+Run `/nightlight:discover-tasks`. Then go straight to Step 3b for the repos where discovery added anything (and any with other unplanned items). Nothing added and nothing unplanned anywhere: say so and go to Step 4 with "highest priority".
 
 ## Step 3b: plan
 
-Run `/nightlight:plan-tasks` on the repos with unplanned items (Discovered, or `nl:discovered` issues; per the dry-run snapshot, plus anything Step 3a just added). No repo has any: say so and skip to Step 4. Record the ids each repo's approved write assigned (local `#<n>`, issue numbers, Linear identifiers) and confirm its Finalize merged (local mode) before moving on: overnight reads the default branch, so an unmerged plan PR means those tasks don't exist yet for dispatch. Say which repos that affects.
+Run `/nightlight:plan-tasks` on the repos with unplanned items (untracked PRD units, Discovered, or `nl:discovered` issues; per the dry-run snapshot, plus anything Step 3a just added). No repo has any: say so and skip to Step 4. Record the ids each repo's approved write assigned (local `#<n>`, issue numbers, Linear identifiers) and confirm its Finalize merged (local mode) before moving on: overnight reads the default branch, so an unmerged plan PR means those tasks don't exist yet for dispatch. Say which repos that affects.
 
 Then always ask the execute question, whichever step led here: execute **the work just planned**, **the highest-priority work overall** (which may include it), or **stop here**. Recommend the work just planned when this run discovered it, the highest priority otherwise. Stop ends with the Step 5 summary and no run.
 
