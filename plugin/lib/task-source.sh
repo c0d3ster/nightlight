@@ -3,13 +3,12 @@
 # Modules load from this file's own directory, so any cwd works.
 NL_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$NL_LIB/paths.sh"
-source "$NL_LIB/linear-key.sh"
-source "$NL_LIB/env.sh"
 source "$NL_LIB/github.sh"
+source "$NL_LIB/linear-mcp.sh"
 
 # Reads taskSource and its config blocks from $1 (repo path)'s
 # docs/nightlight-meta.json, then sources lib/task-source-<name>.sh. Missing
-# file or field means local. Sets TASK_SOURCE, TS_GITHUB_REPO, TS_LINEAR_TEAM_ID
+# file or field means local. Sets TASK_SOURCE, TS_GITHUB_REPO, TS_LINEAR_TEAM_ID,
 # TS_LINEAR_STATUSES_JSON (linear.statuses, "{}" if absent) and TS_LABELS_JSON (the raw optional labels object, "{}" if absent) for the
 # modules to read. Only the chosen source's block is read.
 # github.repo is optional (the github module falls back to origin).
@@ -61,12 +60,6 @@ load_task_source() {
       TS_LINEAR_TEAM_ID="$(jq -r '.linear.teamId // empty' <<< "$json")"
       TS_LINEAR_STATUSES_JSON="$(jq -c '.linear.statuses // {}' <<< "$json")"
       [[ -n "$TS_LINEAR_TEAM_ID" ]] || { echo "error: taskSource is \"linear\" but linear.teamId is missing in $meta"; return 1; }
-      local state; state="$(nl_state_dir)" || return 1
-      LINEAR_API_KEY="$(env_get LINEAR_API_KEY "$repo_path" "$state")" || { nl_linear_key_help "$repo_path" "$state"; return 1; }
-      # Only this shell's curl calls need it: never export it to the claude
-      # sessions (or anything else) this process starts, even when the caller's
-      # environment had it exported.
-      export -n LINEAR_API_KEY
       ;;
     *) echo "error: unknown taskSource \"$TASK_SOURCE\" in $meta (expected local, github, or linear)"; return 1 ;;
   esac

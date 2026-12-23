@@ -26,7 +26,7 @@ A repo is fresh when it has no `docs/nightlight-meta.json`: it has never been pl
 
 ## Step 2: choose the entry point
 
-Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call. Step 3b reuses this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line as that repo's unplanned count (`skip:` lines say why a repo or task is out). Show it as a short table: repo, ready, unplanned.
+Before asking, get a one-line snapshot per repo so the choice is informed: `bash <nl>/overnight.sh <repo> --dry-run` per repo, chained with `;` in one Bash call with a 10-minute timeout (a Linear repo is read through a short claude session). Step 3b reuses this snapshot's commands. Count its `<repo>\t<id>\t<stack>\t<title>` lines per repo as ready tasks, and read each `unplanned: <repo> has N ...` line as that repo's unplanned count (`skip:` lines say why a repo or task is out). Show it as a short table: repo, ready, unplanned.
 
 Then ask (skipped when the args named a step):
 

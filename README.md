@@ -96,7 +96,7 @@ Target repos aren't added through Claude Code's `additionalDirectories` setting,
 
 Every script keeps its state in `~/.config/nightlight` (`$XDG_CONFIG_HOME/nightlight` if that's set), or in `NIGHTLIGHT_STATE_DIR` if you set it in your shell. Nothing is written to nightlight's own folder.
 
-- `.env` is optional. It holds `PROJECT_REPOS_DIR`, `NIGHTLIGHT_MODEL` and `LINEAR_API_KEY`, all optional. The scripts read it before `claude` starts. Deny rules only stop the agent from reading env files.
+- `.env` is optional. It holds `PROJECT_REPOS_DIR` and `NIGHTLIGHT_MODEL`, both optional. The scripts read it before `claude` starts. Deny rules only stop the agent from reading env files.
 - `logs/` holds run logs, the per-repo lock and the Linear status ledger.
 - `stats/` holds cost and time totals.
 
@@ -318,16 +318,17 @@ In the target repo's `docs/nightlight-meta.json`:
 - `statuses` is optional. Each phase takes a status name, or `null` to leave the issue alone; `queued` defaults to `null`, and the others default to the values shown.
 - **Who moves status:** the runner sets `queued` and `started`, and housekeeping sets `review` and `done`. Housekeeping also restores any issue a run left behind to its original status, recorded in the [state dir](#state-dir)'s `logs/<repo>/status-ledger.json`.
 - **Milestones and notes:** non-solo stacks are milestones inside a Linear project, and stack notes are a `stack-notes: <stack>` document.
-- **Why two channels:** the bash runner can't call MCP, so it reads through Linear's GraphQL API with `LINEAR_API_KEY`. Writes go through the Linear MCP server, so the key never reaches the model and each operation can be allowed or denied separately.
+- **Sign in once, no API key needed.** Sessions read and write Linear through the Linear MCP server. The bash runner can't call MCP itself, so it starts a short session on a small model to make the read calls, takes the server's answers from that session's event stream, and checks them against Linear's own issue count before it dispatches anything.
 - **What a session can edit:** `UpdateIssue` and `PostComment` work on any issue, so allowing them lets a session change any issue in the workspace. The prompts read before writing, and every Linear `Delete*` tool, plus `RemoveTeamMember`, is denied.
 - **Login persistence:** 7 headless launches in a row reused the MCP login. Token refresh over several days and parallel launches are unverified.
 
 Setup:
 
 1. `gh auth login`, still needed for PRs.
-2. **Create a Linear API key.** In Linear, go to Settings > Account > Security & Access ([direct link](https://linear.app/settings/account/security)), and under Personal API keys create one with read and write access. You can limit it to the repo's team.
-3. **Save the key.** Add `LINEAR_API_KEY=lin_api_...` to the [state dir](#state-dir)'s `.env` to use it for every repo, or to a gitignored `.env.local` in the repo for that repo only. The repo's env files are checked first, gitignored ones before the rest, in the order `.env.local`, `.env.*.local`, `.env.*`, `.env`. Templates are skipped, and a warning prints if the file is in a git repo but not gitignored. `bash lib/linear-key.sh <repo>` checks it's found without printing it, and `/nightlight:migrate-tasks --to linear` runs that check first.
-4. `claude mcp add --scope user --transport http linear https://mcp.linear.app/mcp`, then sign in with `/mcp`.
+2. `claude mcp add --scope user --transport http linear https://mcp.linear.app/mcp`, then start `claude` and sign in with `/mcp`.
+3. `/nightlight:migrate-tasks --to linear` moves a `TASKS.md` over and sets `taskSource`, or add the block above to `docs/nightlight-meta.json` yourself.
+
+Upgrading from 1.0? `LINEAR_API_KEY` is no longer used. Delete it from your env files, and revoke the key in Linear if nothing else uses it.
 
 ### Migrating
 
@@ -391,7 +392,7 @@ nightlight has no server and no telemetry. It runs on your machine, with your ow
 **What it sends**
 
 - **GitHub:** REST calls to `api.github.com` through `gh api`, for PRs, issues, labels, milestones and comments. Git fetches from the target repo's `origin`, pushes task, task-list and PRD branches to it, plus fixes to the PR branches you review with `/nightlight:review-prs`, and deletes merged branches and interrupted overnight ones there. A clone also pulls nightlight's own updates.
-- **Linear, only in Linear mode:** the scripts call `api.linear.app` through `curl` with `LINEAR_API_KEY`, which they read from the target repo's env files or the [state dir](#state-dir)'s `.env`, to list tasks and set issue status. Sessions write issues, comments and stack notes through the Linear MCP server you connected.
+- **Linear, only in Linear mode:** sessions read and write issues, comments and stack notes through the Linear MCP server you connected. The scripts never call Linear themselves and use no Linear API key.
 - **What a task needs:** sessions run the target repo's own commands, so package installs and tests reach whatever they reach. The allowlist also covers a browser (Playwright MCP) and reading and editing Claude docs, if you have those connected.
 
 **What it writes on your machine**

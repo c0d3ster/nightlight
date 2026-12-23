@@ -11,7 +11,7 @@ nl_abspath() { (cd "$1" 2>/dev/null && { pwd -W 2>/dev/null || pwd -P; }); }
 # nl_state_dir: the folder holding .env, logs/ and stats/ (locks and the Linear
 # status ledger are under logs/), as an absolute path, created on first use. It
 # is never nightlight's own folder, which a plugin update replaces. Private to
-# the user, since .env can hold an API key.
+# the user, since .env can hold private settings.
 nl_state_dir() {
   local config="${XDG_CONFIG_HOME:-$HOME/.config}" d
   d="${NIGHTLIGHT_STATE_DIR:-$config/nightlight}"

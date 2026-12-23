@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# lib/sweep-stacks.sh: the tracker side (GitHub through the gh stub, Linear
-# through a curl stub). The sweep itself is stack-notes.test.sh's.
+# lib/sweep-stacks.sh: the tracker side, through the gh stub (Linear's is in
+# linear.test.sh). The sweep itself is stack-notes.test.sh's.
 source "$(dirname "$0")/helpers.sh"
 source "$NL/lib/github.sh"
 S="$NL/lib/sweep-stacks.sh" R=acme/app M='"2026-11-01T00:00:00Z"'
@@ -37,26 +37,6 @@ test_github_lookup_failure_sweeps_nothing() {
   github; route "GET repos/$R/issues?state=open&per_page=100" '!1 HTTP 502'
   local out; out="$(bash "$S" "$C")" && fail "should fail"
   has "$out" "can't list open stacks, nothing swept"; lacks "$out" "finished"; eq "$(ncalls PATCH)" 0
-}
-test_linear() {
-  setup '{"taskSource": "linear", "linear": {"teamId": "ENG"}}'
-  mkdir -p "$TMP/state" "$TMP/bin"; echo 'LINEAR_API_KEY=k' > "$TMP/state/.env" # helpers.sh's state dir
-  cat > "$TMP/bin/curl" <<'STUB'
-#!/usr/bin/env bash
-q="${!#}"
-if [[ "$q" == *'documents(first'* ]]; then
-  echo '{"data": {"documents": {"nodes": [
-    {"id": "d1", "title": "stack-notes: ui", "content": "Branch: overnight/d/r1-01-i1-a", "team": {"key": "ENG"}},
-    {"id": "d2", "title": "stack-notes: api", "content": "Branch: overnight/d/r1-02-i2-b", "team": {"key": "ENG"}}]}}}'
-elif [[ "$q" == *'"after":"p2"'* ]]; then
-  echo '{"data": {"issues": {"pageInfo": {"hasNextPage": false}, "nodes": [{"labels": {"nodes": [{"name": "nl:stack:api"}]}}]}}}'
-else
-  echo '{"data": {"issues": {"pageInfo": {"hasNextPage": true, "endCursor": "p2"}, "nodes": [{"labels": {"nodes": [{"name": "nl:stack:other"}]}}]}}}'
-fi
-STUB
-  chmod +x "$TMP/bin/curl"
-  local out; out="$(PATH="$TMP/bin:$PATH" bash "$S" "$C")" || fail "exit status"
-  has "$out" 'notes ui: document d1, currently titled "stack-notes: ui"'; has "$out" "kept api: still has open work" "open issue on the second page"
 }
 test_local_is_the_plain_sweep() {
   C="$(make_repo $R)"; has "$(bash "$S" "$C")" "nothing to sweep"; eq "$(ncalls)" 0

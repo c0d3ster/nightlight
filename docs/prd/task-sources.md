@@ -61,7 +61,7 @@ All GitHub calls are REST through `gh api` (cloud sessions can't use the GraphQL
 
 ### Linear
 
-Reads run in bash over GraphQL with `LINEAR_API_KEY` (resolved from the target repo's env files, then nightlight's); every write runs in a `claude -p` session through the Linear MCP, after the OAuth persistence gate passed (7 headless launches reused the login). Issue status follows the work through `linear.statuses` and a ledger that restores issues the runner moved. A non-solo stack is a milestone inside a Project named after the PRD; only `/plan-tasks` creates them. One team per repo. Making the key optional is [`linear-without-api-key.md`](linear-without-api-key.md).
+Reads go through short `claude -p` sessions over the Linear MCP since 1.1.0 (see [`linear-without-api-key.md`](linear-without-api-key.md), which removed the API key M11 and M12 below were built on); every write runs in a `claude -p` session through the Linear MCP, after the OAuth persistence gate passed (7 headless launches reused the login). Issue status follows the work through `linear.statuses` and a ledger that restores issues the runner moved. A non-solo stack is a milestone inside a Project named after the PRD; only `/plan-tasks` creates them. One team per repo. Making the key optional is [`linear-without-api-key.md`](linear-without-api-key.md).
 
 ## Milestones
 

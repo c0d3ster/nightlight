@@ -10,7 +10,8 @@
 # Linux and macOS: a background process in its own process group, output in
 # logs/<repo>/<date>/detached-<time>.log in the state dir. Waits until the run
 # has the repo's lock and is dispatching, or has ended, so a refused start is
-# reported here and not just in the log. NL_DETACH_WAIT caps that wait in seconds (default 20).
+# reported here and not just in the log. NL_DETACH_WAIT caps that wait in seconds (default 90:
+# a Linear repo is read or checked through a short claude session first).
 # Windows: a visible window instead (lib/new-window.sh).
 
 source "$(dirname "${BASH_SOURCE[0]}")/new-window.sh"
@@ -49,7 +50,7 @@ nl_detach() {
   # overnight.sh prints "=== <repo> ===" once it holds the lock, but can still
   # die in its git setup; "--- dispatching" means it got past that. A run with
   # nothing to dispatch never prints it and ends by itself.
-  for (( i = 0; i < ${NL_DETACH_WAIT:-20} * 2; i++ )); do
+  for (( i = 0; i < ${NL_DETACH_WAIT:-90} * 2; i++ )); do
     kill -0 "$pid" 2>/dev/null && ! grep -q '^--- dispatching' "$log" || break
     sleep 0.5
   done

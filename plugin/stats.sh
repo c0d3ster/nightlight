@@ -7,7 +7,7 @@ NL_CALLER_PWD="${NL_CALLER_PWD:-$PWD}"
 cd "$(dirname "$0")"
 command -v jq >/dev/null || { echo "jq is required (see README Requirements)"; exit 1; }
 source lib/setup.sh && nl_state
-[[ -f "$NL_STATE/.env" ]] && { set -a; source "$NL_STATE/.env"; set +a; }
+[[ -f "$NL_STATE/.env" ]] && { source "$NL_STATE/.env"; export PROJECT_REPOS_DIR NIGHTLIGHT_MODEL; }
 source lib/task-source.sh
 
 # Where the repos are: the caller's folder, then PROJECT_REPOS_DIR.
@@ -24,17 +24,31 @@ repo_path() {
 # nothing when the repo dir or its tracker is unreachable (stats stay usable
 # offline). Remote sources ask the tracker, local reads the meta file:
 #   remote: {source, overnight, manual, blocked}   local: {source, completed, blocked}
+# Linear counts that can't be read are "n/a", with the reason on stderr.
 task_counts() {
   local name="$1" path
   if [[ "$name" == "$(basename "$PWD")" ]]; then path="."; else path="$(repo_path "$name")"; fi
   [[ -n "$path" && -d "$path" ]] || return 0
   (
-    load_task_source "$path" >/dev/null 2>&1 || exit 0
+    na() {
+      echo "warn: $name: no Linear task counts: ${1#error: }" >&2
+      echo '{"source": "linear", "overnight": "n/a", "manual": "n/a", "blocked": "n/a"}'
+      exit 0
+    }
+    out="$(mktemp)"; trap 'rm -f "$out"' EXIT
+    if ! load_task_source "$path" >"$out" 2>/dev/null; then
+      [[ "$TASK_SOURCE" != linear ]] || na "$(head -n1 "$out")"
+      exit 0
+    fi
     if [[ "$TASK_SOURCE" == local ]]; then
       jq -c '{source: "local", completed: (.tasksCompleted // 0), blocked: (.tasksBlocked // 0)}' 2>/dev/null < "$path/docs/nightlight-meta.json"
       exit 0
     fi
-    read -r ov man blk < <(ts_stats_counts "$path" 2>/dev/null) || exit 0
+    if ! counts="$(ts_stats_counts "$path" 2>"$out")"; then
+      [[ "$TASK_SOURCE" != linear ]] || na "$(head -n1 "$out")"
+      exit 0
+    fi
+    read -r ov man blk <<< "$(tr -d '\r' <<< "$counts")"
     [[ -n "${blk:-}" ]] || exit 0
     jq -cn --arg s "$TASK_SOURCE" --argjson o "$ov" --argjson m "$man" --argjson b "$blk" '{source: $s, overnight: $o, manual: $m, blocked: $b}'
   )
@@ -51,7 +65,7 @@ else
   for f in "$NL_STATE"/stats/*.json; do
     [[ -e "$f" ]] || continue
     c="$(task_counts "$(basename "$f" .json)")"
-    [[ -n "$c" ]] && all_counts="$(jq -c --argjson c "$c" '. + [$c]' <<< "$all_counts")"
+    [[ -n "$c" && "$c" != *'"n/a"'* ]] && all_counts="$(jq -c --argjson c "$c" '. + [$c]' <<< "$all_counts")"
   done
   cat "$NL_STATE"/stats/*.json 2>/dev/null | jq -s --argjson tc "$all_counts" '{
     repos: length,
