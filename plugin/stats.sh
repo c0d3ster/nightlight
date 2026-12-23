@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: pnpm stats [repo] — cost/time totals from stats/*.json in the state dir
-#   with repo: that repo's running totals
+#   with repo: that repo's running totals (its name, or a path to it)
 #   without:   summed across every repo worked from this nightlight instance
 set -e
 NL_CALLER_PWD="${NL_CALLER_PWD:-$PWD}"
@@ -20,14 +20,15 @@ repo_path() {
   while IFS= read -r p; do [[ "${p##*/}" != "$1" ]] || { printf '%s\n' "$p"; return 0; }; done <<< "$REPOS"
 }
 
-# task_counts <repo-name>: prints the repo's task counts as one JSON object, or
+# task_counts <repo-name> [path]: prints the repo's task counts as one JSON object, or
 # nothing when the repo dir or its tracker is unreachable (stats stay usable
 # offline). Remote sources ask the tracker, local reads the meta file:
 #   remote: {source, overnight, manual, blocked}   local: {source, completed, blocked}
 # Linear counts that can't be read are "n/a", with the reason on stderr.
 task_counts() {
-  local name="$1" path
-  if [[ "$name" == "$(basename "$PWD")" ]]; then path="."; else path="$(repo_path "$name")"; fi
+  local name="$1" path="${2:-}"
+  if [[ -n "$path" ]]; then :
+  elif [[ "$name" == "$(basename "$PWD")" ]]; then path="."; else path="$(repo_path "$name")"; fi
   [[ -n "$path" && -d "$path" ]] || return 0
   (
     na() {
@@ -55,9 +56,17 @@ task_counts() {
 }
 
 if [[ -n "$1" ]]; then
-  FILE="$NL_STATE/stats/$1.json"
-  [[ -f "$FILE" ]] || { echo "no stats for $1"; exit 1; }
-  counts="$(task_counts "$1")"
+  name="$1" path=""
+  if [[ "$1" == */* || "$1" == *\\* || "$1" == . || "$1" == .. ]]; then
+    path="$(nl_resolve_repo "$1")" || exit 1
+    name="$(basename "$path")"
+    # Same key as nl_repo_key, without claiming the name: stats writes nothing.
+    owner="$(cat "$NL_STATE/logs/$name/.repo-path" 2>/dev/null)" || owner=""
+    [[ -z "$owner" || "$owner" == "$path" || ! -d "$owner" ]] || name="$name-$(cksum <<< "$path" | cut -d' ' -f1)"
+  fi
+  FILE="$NL_STATE/stats/$name.json"
+  [[ -f "$FILE" ]] || { echo "no stats for $name"; exit 1; }
+  counts="$(task_counts "$name" "$path")"
   if [[ -n "$counts" ]]; then jq --argjson t "$counts" '. + {tasks: $t}' < "$FILE"; else cat "$FILE"; fi
 else
   # Tracker counts summed over every repo that has stats and is reachable.

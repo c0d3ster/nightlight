@@ -84,7 +84,7 @@ nl_linear_fetch_issues() {
   { nl_linear_session "$raw" "$(nl_linear_team_calls "$team")
 3. ListIssues $want
    where <team id> is the id from step 2.
-4. If step 3's totalCount is over 10, the same ListIssues call again with skip 10, then 20, and so on until every issue is covered. Send these together. Change nothing but skip. If a page fails or comes back cut off, cover it again with a smaller limit." \
+4. While a result's page.hasMore is true, the same ListIssues call again with skip set to that page's offset plus its count, until hasMore is false. Change nothing but skip. If a page fails or comes back cut off, cover it again with a smaller limit." \
       GetCurrentUser RetrieveEntities ListIssues \
     && nl_linear_read "$raw" 'issues_snapshot($t; $want)' --arg t "$team" --argjson want "$want"; } || rc=1
   rm -f "$raw" "$raw.err" "$raw.why"
@@ -99,7 +99,7 @@ nl_linear_fetch_notes() {
   raw="$(mktemp)" || return 1
   { nl_linear_session "$raw" "1. GetCurrentUser {}
 2. ListDocuments {\"select\":$select,\"limit\":50,\"skip\":0}
-3. If step 2's totalCount is over 50, the same call again with skip 50, then 100, and so on until every document is covered.
+3. While a result's page.hasMore is true, the same call again with skip set to that page's offset plus its count, until hasMore is false.
 4. For every document $which, in any team: RetrieveEntities {\"entities\":[{\"type\":\"Document\",\"id\":\"<id>\"}],\"selectByType\":{\"Document\":{\"title\":true,\"body\":true}}}, one call per document. None: skip this step." \
       GetCurrentUser ListDocuments RetrieveEntities \
     && nl_linear_read "$raw" 'notes($t; $only; $select)' --arg t "$team" --arg only "$only" --argjson select "$select"; } || rc=1
@@ -118,7 +118,8 @@ nl_linear_fetch_counts() {
   raw="$(mktemp)" || return 1
   { nl_linear_session "$raw" "$(nl_linear_team_calls "$team")
 3. These three ListIssues calls, together, where <team id> is the id from step 2:
-$(jq -r '.[] | {view: {type: "Team", teamId: "<team id>", facet: "all", includeSubTeams: false}, filter: ., select: {identifier: true}, limit: 1} | "ListIssues \(tojson)"' <<< "$filters")" \
+$(jq -r '.[] | {view: {type: "Team", teamId: "<team id>", facet: "all", includeSubTeams: false}, filter: ., select: {identifier: true}, orderBy: "createdAt", orderDirection: "ASC", limit: 50, skip: 0} | "ListIssues \(tojson)"' <<< "$filters")
+4. For each of the three whose result has page.hasMore true, the same call again with skip set to that page's offset plus its count, until hasMore is false. Change nothing but skip." \
       GetCurrentUser RetrieveEntities ListIssues \
     && nl_linear_read "$raw" 'calls | if signed_in | not then error("not signed in") else . end
       | [count($t; $f[0]), count($t; $f[1]), count($t; $f[2])] | "\(.[0]) \(.[1] - .[0]) \(.[2])"' -r --arg t "$team" --argjson f "$filters"; } || rc=1
