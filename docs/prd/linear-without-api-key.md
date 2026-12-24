@@ -1,6 +1,6 @@
 # PRD: Linear without an API key
 
-Status: active, 2026-12-01, revised 2026-12-18 for Linear's PascalCase MCP tools and 2026-12-21 while building M1 to M6. Owner: c0d3ster.
+Status: done, 2026-12-01, revised 2026-12-18 for Linear's PascalCase MCP tools and 2026-12-21 while building M1 to M6. Owner: c0d3ster.
 Inputs: [`docs/prd/task-sources.md`](task-sources.md) (Linear source as built), [`docs/prd/plugin-packaging.md`](plugin-packaging.md)
 
 ## Summary
@@ -109,7 +109,7 @@ Stacks: `linear-mcp: M7 -> M1 -> M2 -> M3 -> M5 -> M6`, `linear-skills: M7 -> M4
 
 ### M1: Snapshot contract on the key path
 
-Status: in review
+Status: done (#205)
 Splits `ts_linear_fetch` into a fetch that writes the normalized snapshot and readers that use only the snapshot. Adds the schema check and the `complete` flag. The key path is the only fetcher in this milestone, so behavior doesn't change.
 Acceptance: `ts_is_eligible`, `ts_list_tasks`, `ts_discovered_count` read only the snapshot file (`ts_stack_notes_export` reads fresh, see above). A test feeds a fixture snapshot and asserts the same dispatch order and stack columns as the current code produces for the same issues. A snapshot with `complete: false`, a missing field or bad JSON fails with exit code 2 and a message naming the check. `bash test/run.sh` passes.
 Depends on: M7
@@ -117,7 +117,7 @@ Open decision: none
 
 ### M2: MCP fetcher and access mode
 
-Status: in review
+Status: done (#205)
 Drops the key and the GraphQL path, and adds the MCP fetch session that writes the snapshot. Runs `GetCurrentUser` first, so an expired login costs one cheap call instead of a night of failed tasks.
 Acceptance: `overnight.sh <repo> --limit 1` against a disposable Linear team dispatches the first task in Linear's own priority and creation order. With a logged-out MCP, the run stops before dispatch with one message naming `/mcp` as the fix. Tests stub the fetch session's output.
 Depends on: M1
@@ -125,7 +125,7 @@ Open decision: none
 
 ### M3: Status writes without the key
 
-Status: in review
+Status: done (#205)
 Moves `started` into the task prompt, adds the post-ordering `queued` session, and passes ledger restores to housekeeping.
 Acceptance: with no key, a `--limit 2` run moves the two dispatched issues to `queued` at the start and each to `started` as it runs, and records both in the ledger. Killing the run mid-task and running again restores the unfinished issue's original status through housekeeping. A test asserts the task prompt includes the exact `started` call.
 Depends on: M2
@@ -133,7 +133,7 @@ Open decision: none
 
 ### M4: Skills read Linear through the MCP only
 
-Status: in review
+Status: done (#205)
 `/discover-tasks`, `/plan-tasks`, `/migrate-tasks` and `/tidy-issues` stop calling `ts_find_related` and other key-path helpers in Linear mode. The duplicate lookup uses `SearchEntities` (`entityType: Issue`, `includeArchived: true`) for each candidate's phrase, and `ListIssues` with a `$contains` filter for exact references (`PRD:` and `Migrated from TASKS.md`), since `SearchEntities` matches by meaning.
 Acceptance: with no key in any env file, `/discover-tasks` on a Linear repo with an approved PRD lists candidates, shows matches for a unit that already has an issue, and creates the approved issues. A static test asserts no skill text runs `ts_find_related` for Linear mode.
 Depends on: M7
@@ -141,7 +141,7 @@ Open decision: none
 
 ### M5: Stats without the key
 
-Status: in review
+Status: done (#205)
 `stats.sh` uses an MCP session for Linear counts, per the Stats section.
 Acceptance: with no key, `stats.sh` prints Linear counts matching a manual count in the Linear UI for the same team. With the MCP logged out it prints `n/a` and a reason, and the GitHub and local repos still print. A test covers the `n/a` path with a stubbed failing session.
 Depends on: M2
@@ -149,7 +149,7 @@ Open decision: none
 
 ### M6: Docs
 
-Status: in review
+Status: done (#205)
 README, `CLAUDE.md` and `plugin-packaging.md` updated per the Docs and plugin section.
 Acceptance: the README's Linear setup works top to bottom on a machine with no key. `grep` finds no statement that Linear mode requires `LINEAR_API_KEY`.
 Depends on: M3, M4, M5, M7
