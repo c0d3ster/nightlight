@@ -384,8 +384,9 @@ nightlight has no server and no telemetry. It runs on your machine, with your ow
 
 **What it runs**
 
-- **Claude sessions:** an overnight run starts one `claude -p` session per task, plus one for housekeeping. The interactive commands open a normal `claude` session. Like any Claude Code session, they send what they read to your model provider.
-- **Permission settings:** every session nightlight starts gets its settings through `--settings`: the allow and deny lists from `.claude/settings.json`, and an `enabledPlugins` override that turns off the installed nightlight plugin. They apply to that session only. Your own Claude settings files are never changed.
+- **Claude sessions:** an overnight run starts one `claude -p` session per task, plus one for housekeeping. The interactive commands open a normal `claude` session. In Linear mode, short `claude -p` sessions on Haiku also read and update issues, limited to the few Linear tools each one needs. Like any Claude Code session, they send what they read to your model provider.
+- **In the background:** a run started with `/nightlight:overnight` keeps going after you close that Claude session, and prints how to stop it. On Windows it opens its own terminal window. Nothing starts on a schedule or by itself.
+- **Permission settings:** every session nightlight starts, apart from those short Linear ones, gets its settings through `--settings`: the allow and deny lists from `.claude/settings.json`, and an `enabledPlugins` override that turns off the installed nightlight plugin. They apply to that session only. Your own Claude settings files are never changed.
 
 **What it sends**
 
@@ -396,6 +397,7 @@ nightlight has no server and no telemetry. It runs on your machine, with your ow
 **What it writes on your machine**
 
 - **The target repo:** your checkout, on the branches above.
+- **Claude's memory for the target repo:** `/nightlight:discover-tasks` reads it, and deletes a memory once you approve turning it into a task or PRD unit.
 - **The [state dir](#state-dir):** `.env`, cost and time totals, the per-repo lock, the Linear status ledger, and run logs. The logs hold full session transcripts, including file contents the sessions read. They stay on your machine.
 - `~/.local/bin/nightlight`**:** written by `/nightlight:setup`, only when you run it.
 
