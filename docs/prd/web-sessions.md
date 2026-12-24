@@ -49,6 +49,7 @@ The ordering, branch names, base branches, stack notes, retries and prompts stay
 - **Usage limits:** a session run waits them out the same way a local run does. When a task-runner stops on a usage limit, `--session-record` gets the reset time (from the limit message, through the parser `check_rate_limit_block` uses) and the next step is `{"kind": "wait", "until": <epoch>}`. The skill sleeps in Bash calls under 10 minutes each until then, and steps again, which retries the same task from a clean branch. The same cap of 3 waits per task applies.
 - `/nightlight:overnight` in a session runtime loops: step, start a `nightlight:task-runner` subagent with that prompt, record its `TASK_RESULT`, until `done`. Each task gets a fresh subagent, so no task sees another's context. The skill keeps its turn running until the run ends, then reports the run order, the PRs and anything blocked.
 - `nightlight:task-runner` is a new agent with Read, Edit, Write, Grep, Glob and Bash, and no Agent tool. Its system prompt is `rules/overnight.md`, the same rules a `claude -p` task gets.
+- **Linear mode:** the runner reads and updates Linear through short `claude -p` sessions (`lib/linear-mcp.sh`), which can't start here either. In a session runtime they run as subagents instead, each limited to the same few Linear tools. How their results get back to the runner still has to be designed: locally `lib/linear-mcp.jq` checks the server's own answers in the session's event stream, and a subagent doesn't give the runner one. The same completeness checks have to hold, so a dropped or cut-off read still stops the run.
 
 ## Reviewer
 
@@ -123,4 +124,4 @@ Open decision: none
 
 ## Open questions
 
-None.
+1. In Linear mode, how does the runner check what a subagent read, with no event stream to parse? See Session runner. Settle it before M3 is planned.
