@@ -29,7 +29,7 @@ Before asking, get a one-line snapshot per repo so the choice is informed: `bash
 
 Then ask (skipped when the args named a step):
 
-- **Discover** work nobody has written down, or finish draft PRDs → Step 3a, then plan, then the execute question.
+- **Discover** work nobody has written down → Step 3a, then plan, then the execute question.
 - **Plan** finished PRDs and what's already queued or discovered → Step 3b, then the execute question.
 - **Execute** the highest-priority work now → Step 4.
 

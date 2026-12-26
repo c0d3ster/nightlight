@@ -1,6 +1,6 @@
 ---
 name: write-prd
-description: Drafts a PRD with me in a target repo's docs/prd/, in the standard format /nightlight:plan-tasks turns into tasks, then opens a PR for it and merges it once I've approved the draft. Use when planning a feature before breaking it into tasks, or to restructure an older PRD or fold a research or plan doc into one.
+description: Drafts a PRD with me in a target repo's docs/prd/, in the standard format /nightlight:plan-tasks turns into tasks, then opens a PR for it and merges it once I've approved the draft. Use when planning a feature before breaking it into tasks, to finish a draft PRD, or to restructure an older PRD or fold a research or plan doc into one.
 disable-model-invocation: true
 ---
 
@@ -8,11 +8,15 @@ disable-model-invocation: true
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. The target repo is, in order: the --add-dir repo if one is attached; else the repo the args name (a sibling checkout's name, or a path); else the current working directory's repo (`git rev-parse --show-toplevel`) when it is a git checkout other than `<nl>`; else list the git checkouts in the current folder, or beside `<nl>` when that is a clone (it has a `.git`; an installed copy sits in the plugin cache), and ask me to pick. Resolve it to an absolute path. GitHub calls are REST: copy the `gh api` command below as written, and never use `gh issue`, `gh pr`, `gh label` or `gh repo`, which need GraphQL and fail in cloud sessions. `<owner/repo>` is `bash <nl>/lib/github.sh slug <repo-path>`.
 
-Usage: `/nightlight:write-prd [repo] <topic>`, e.g. `/nightlight:write-prd lead map` or `/nightlight:write-prd c0d3ster lead map, building on docs/lead-map-research.md`. After the repo, the args are the topic in free text, which may also name a doc to build on (a research doc, a plan doc, an older PRD) and a second repo the work spans. No topic given: ask for one before Phase 1, in one line. The PRD is a doc in the repo whatever its `taskSource`; this skill never touches TASKS.md, issues or labels.
+Usage: `/nightlight:write-prd [repo] [topic]`, e.g. `/nightlight:write-prd lead map` or `/nightlight:write-prd c0d3ster lead map, building on docs/lead-map-research.md`. After the repo, the args are the topic in free text, which may also name a doc to build on (a research doc, a plan doc, an older PRD) and a second repo the work spans. No topic given: look for PRDs in `docs/prd/` with `Status: draft`. Some: list each with its unit count and what it still needs (Finishing a draft, below) in one line, and ask which to finish, or for a new topic. None: ask for a topic, in one line. The PRD is a doc in the repo whatever its `taskSource`; this skill never touches TASKS.md, issues or labels.
+
+## Finishing a draft
+
+A draft I picked, or a topic that names one, is a revision of that PRD, in place of a new one. Read it whole and list what stands between it and planning: every `Open decision:` and `## Open questions` entry, units with no acceptance criteria, missing `Stacks:`, `Depends on:` or `Status:` lines, sections of the Format left empty, and goals no unit covers. Then run the phases below with that list as what to ask and write. Keep what the draft already decides, and never re-ask it.
 
 ## Phase 1: gather
 
-1. Announce: "Drafting a PRD for <topic> in `<repo>`." Use the topic to seed everything below: the code to look at, the questions to ask, the draft title.
+1. Announce: "Drafting a PRD for <topic> in `<repo>`", or "Finishing `<file>` in `<repo>`" for a draft. Use the topic to seed everything below: the code to look at, the questions to ask, the draft title.
 2. Read the repo's CLAUDE.md and README, list `docs/prd/` and `docs/plans/`, and read any doc I named. A PRD on the same topic already exists: offer to revise it instead of writing a second one. A plan doc on the same topic exists: offer to convert it (Phase 2 step 6) instead of writing alongside it.
 3. Look at the code the topic touches with targeted `Grep`/`Glob`, enough to name real files, models and commands in the design and acceptance criteria. Don't read whole trees.
 4. Ask me, in one message, only what the code and docs don't answer: the problem, who it's for, goals, non-goals, constraints, and what the first milestone should deliver. Skip what's already clear.
@@ -28,7 +32,7 @@ Usage: `/nightlight:write-prd [repo] <topic>`, e.g. `/nightlight:write-prd lead 
 
 ## Phase 3: write and open a PR
 
-1. Write `docs/prd/<slug>.md` (`<slug>` from the title, kebab-case) with `Status: active`: my approval in Phase 2 finishes it, and `/nightlight:plan-tasks` skips a `draft`. Keep `draft` only if I say it isn't ready to plan (`/nightlight:discover-tasks` offers to finish it later), and `done` when every unit already shipped. Two repos: write each one, then run steps 2 to 6 per repo.
+1. Write `docs/prd/<slug>.md` (`<slug>` from the title, kebab-case; a revision keeps its file) with `Status: active`: my approval in Phase 2 finishes it, and `/nightlight:plan-tasks` skips a `draft`. Keep `draft` only if I say it isn't ready to plan (running this skill with no topic offers to finish it later), and `done` when every unit already shipped. Two repos: write each one, then run steps 2 to 6 per repo.
 2. Resolve the default branch: `git -C <repo> symbolic-ref --quiet --short refs/remotes/origin/HEAD` (strip `origin/`), falling back to local `main` then `master`. The current branch (`git -C <repo> branch --show-current`) doesn't match it: STOP, leave the file uncommitted, and tell me which branch it's on.
 3. Pull latest, branch off it as `docs/prd-<slug>` (append `-2`, `-3`... if taken locally or on the remote).
 4. Stage only the PRD file, any research doc I agreed to delete, and for a plan conversion the deleted plan doc and the files repointed at the PRD. Never `git add -A`.

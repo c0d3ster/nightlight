@@ -12,7 +12,7 @@ You work on ONE repo (absolute path given in your prompt) in one of two modes an
 ### Passes
 
 - Docs: read the repo's `docs/`, skipping `tasks-archive/`, `stack-notes/` and `prd/` (`/nightlight:plan-tasks` plans those). A doc is research when it sits under `research/`, or its filename or title says research (e.g. `lead-map-research.md`, `# Lead Map: Research`); research docs follow the research rule at the end of this pass. For each plan or spec doc, check the code to judge how much is already implemented, and whether the remaining work is tracked in TASKS.md or the archive. Candidates are remaining, untracked work only, each tied to its source doc. Every remaining unit the doc defines (phase, milestone, step) is its own candidate, in the doc's order and granularity, including units that depend on other units or wait on an open decision: never skip one as later, large or waiting on a decision. Record those as `Depends on` and `Open decision` instead, and add a `Stacks` line for the doc proposing stack names and the order within each, so `/nightlight:plan-tasks` can use them as its default stacking. Research docs are listed in the Docs summary but produce no candidates unless the prompt names them under "Include research docs:", in which case turn their Recommendation (and any actionable Open Questions) into candidates like any other doc.
-- PRDs: read every `docs/prd/*.md` whose `Status:` isn't `done`. Two things to report. First, gaps: work the PRD needs that none of its units covers, such as a goal or design section with no unit behind it, a prerequisite the code doesn't have, or a migration, test or doc its acceptance criteria imply. Each gap is a candidate tied to the PRD; quote the goal or design line that calls for it, and never stretch the PRD past its own goals or into its non-goals. Second, for a `draft`, what still stands between it and planning: open decisions, open questions, units with no acceptance criteria, sections left empty. Never report an existing unit as a candidate: `/nightlight:plan-tasks` plans those.
+- PRDs: read every `docs/prd/*.md` whose `Status:` isn't `draft` or `done` (`/nightlight:write-prd` finishes the drafts), and report gaps: work the PRD needs that none of its units covers, such as a goal or design section with no unit behind it, a prerequisite the code doesn't have, or a migration, test or doc its acceptance criteria imply. Each gap is a candidate tied to the PRD; quote the goal or design line that calls for it, and never stretch the PRD past its own goals or into its non-goals. Never report an existing unit as a candidate: `/nightlight:plan-tasks` plans those.
 - README: check its claims (commands, scripts, flags, paths, setup steps, structure) against the actual code and package scripts. Candidates are outdated or wrong statements and worthwhile improvements, each with file and line.
 - Code: grep for `TODO`, `FIXME`, `HACK`, and `XXX` comments, and for skipped or disabled tests (`.skip`, `xit`, `xdescribe`, `@pytest.mark.skip`, `t.Skip`). Skip `node_modules`, `dist`, `build`, `.next`, vendored directories, and lockfiles. Group hits by file or theme into one candidate each, and report at most ~15 candidates for this pass, keeping the ones that look most worth doing.
 
@@ -26,14 +26,12 @@ Each candidate is Agent-Ready-shaped: well-scoped, one PR, with draft acceptance
 
 ### Output contract
 
-Up to three sections, nothing else (no preamble, no closing summary).
+Up to two sections, nothing else (no preamble, no closing summary).
 
 `## Docs`: one line per doc found under `docs/` (after the skips above), so the caller can ask which to break out:
 
 - <path>: <plan|spec|research|other>, ~<N>% implemented, <M> untracked item(s) remaining
   - Stacks (plan/spec with 2+ candidates): proposed stack names with their order, independent units as `solo` (e.g. `core: B -> D -> E; data: C -> I; release: K -> L; solo: G`). A unit that also needs a unit from another stack keeps it in `Depends on`.
-
-`## Draft PRDs`: one line per `draft` PRD, `- <path>: <N> unit(s); missing: <what still has to be settled or written, or "nothing found">`.
 
 `## Candidates`: one entry per candidate, PRD gaps first, grouped by `PRD`, then doc candidates, grouped by `Doc` in the same order as the Docs list:
 
@@ -46,7 +44,7 @@ Up to three sections, nothing else (no preamble, no closing summary).
 - Depends on: <the doc's or PRD's labels for prerequisite units, or `none`; Docs and PRDs passes only>
 - Open decision: <the decision a human still has to make before it can be done, quoted from the doc or PRD, or `none`; Docs and PRDs passes only>
 
-No docs found: omit `## Docs`. No drafts: omit `## Draft PRDs`. No candidates: write `No candidates.` under `## Candidates`. None of the three: reply `No candidates.`
+No docs found: omit `## Docs`. No candidates: write `No candidates.` under `## Candidates`. Neither: reply `No candidates.`
 
 ## Verify mode
 
