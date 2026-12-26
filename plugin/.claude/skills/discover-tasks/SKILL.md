@@ -1,6 +1,6 @@
 ---
 name: discover-tasks
-description: Finds work nobody has written down in a target repo (its memory, README claims, TODOs, skipped tests, plan or research docs, and gaps in its PRDs) and proposes additions to its TASKS.md § Discovered, or to the PRD they belong to. Also finishes draft PRDs with you. A finished PRD doesn't need it, since /nightlight:plan-tasks reads those itself. Use when looking for new work, when a draft PRD needs finishing, or when task ideas have accumulated in the repo's memory.
+description: Finds work nobody has written down in a target repo (its memory, README claims, TODOs, skipped tests, plan or research docs, and gaps in its PRDs) and proposes additions to its TASKS.md § Discovered, or to the PRD they belong to. Use when looking for new work, or when task ideas have accumulated in the repo's memory. Known PRDs don't need it: /nightlight:write-prd finishes a draft, and /nightlight:plan-tasks plans a finished one.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ Wrap task numbers (`#<n>`) in backticks in issue bodies, comments, commit messag
 
 `<nl>` below is the nightlight checkout holding this skill, as an absolute path: the skill's base directory with symlinks followed (it may be loaded through a link in `~/.claude/skills`), three levels up: `cd -P <skill base directory> && cd ../../.. && pwd`. The target repo is, in order: the --add-dir repo if one is attached; else the repo the args name (a sibling checkout's name, or a path); else the current working directory's repo (`git rev-parse --show-toplevel`) when it is a git checkout other than `<nl>`; else list the git checkouts in the current folder, or beside `<nl>` when that is a clone (it has a `.git`; an installed copy sits in the plugin cache), and ask me to pick (one or more; each counts as attached below). Resolve it to an absolute path. Run scripts from `<nl>` by absolute path, never relative to the cwd. GitHub calls are REST: copy the `gh api` commands below as written, and never use `gh issue`, `gh pr`, `gh label` or `gh repo`, which need GraphQL and fail in cloud sessions. `<owner/repo>` is `github.repo` from the repo's `docs/nightlight-meta.json` for issues when set, else `bash <nl>/lib/github.sh slug <repo-path>` (PRs always use the latter). A merge's branch delete can be refused in cloud sessions: `merge-pr.sh` then warns, and you say so in the summary and carry on.
 
-Sources are the repo's memory (Phases 1 and 2) and a deep scan of its docs, PRDs, README and code (Phase 2b). A PRD's existing units are never candidates: `/nightlight:plan-tasks` turns those into tasks directly. What discover does with PRDs is find work they missed, and finish the ones still in `draft`, which plan-tasks skips.
+Sources are the repo's memory (Phases 1 and 2) and a deep scan of its docs, PRDs, README and code (Phase 2b). A PRD's existing units are never candidates: `/nightlight:plan-tasks` turns those into tasks directly. What discover does with PRDs is find work they missed. Finishing a `draft` belongs to `/nightlight:write-prd`.
 
 ## Multi-repo mode
 
@@ -62,16 +62,15 @@ Announce each phase to me in one line before starting it.
 
 ## Phase 2c: propose
 
-Announce: "Found N candidate(s) from memory, M from the deep scan." Present the list grouped by source (memory, each PRD's gaps, each picked doc, README, code), each doc group as its proposed stacks with every unit listed in order and its open decision noted: task text, one-line rationale, source, and the Dedupe matches. I can rename or regroup the stacks and settle open decisions here. A PRD gap is shown as the unit it would become in that PRD, with its acceptance criteria; I can send it to Discovered instead. A memory candidate that belongs to a PRD not marked `done` is offered the same way. Then list the draft PRDs with what each still needs, and ask which to finish now. Write nothing until I approve; accept/reject individually.
+Announce: "Found N candidate(s) from memory, M from the deep scan." Present the list grouped by source (memory, each PRD's gaps, each picked doc, README, code), each doc group as its proposed stacks with every unit listed in order and its open decision noted: task text, one-line rationale, source, and the Dedupe matches. I can rename or regroup the stacks and settle open decisions here. A PRD gap is shown as the unit it would become in that PRD, with its acceptance criteria; I can send it to Discovered instead. A memory candidate that belongs to a PRD not marked `done` is offered the same way. Write nothing until I approve; accept/reject individually. The repo has PRDs with `Status: draft`: name them in one closing line and say `/nightlight:write-prd` finishes them. Don't ask about them or list what they need.
 
 ## Phase 2d: PRDs
 
-Skip this phase when I approved no PRD gap and picked no draft. It runs before Phase 3, one PRD at a time, each on its own PR, so the tree is clean for the next.
+Skip this phase when I approved no PRD gap. It runs before Phase 3, one PRD at a time, each on its own PR, so the tree is clean for the next.
 
-- **Finish a draft I picked:** follow `<nl>/.claude/skills/write-prd/SKILL.md` as a revision of that PRD, starting from its approved gaps and what the scan says is missing. Its Phase 2 (settling every open item) and approval apply in full. It ends as `Status: active`, merged, and ready for `/nightlight:plan-tasks`.
-- **Add approved gaps to any other PRD:** add each as a new unit in the PRD's own format, with a new id after the last one (existing ids never change), and place it in the `Stacks:` line. The PRD has `## Proposed issues`: the unit has to be an entry there, since planning ignores the milestones then; put it under the milestone it belongs to, or a new milestone when that one is `Status: done`. Leave the PRD's `Status:` as it is. Show me the diff, then commit, PR and merge it as write-prd Phase 3 steps 2 to 8 do, with the commit `docs(prd): add N unit(s) to <title>`.
+Add each approved gap as a new unit in the PRD's own format, with a new id after the last one (existing ids never change), and place it in the `Stacks:` line. The PRD has `## Proposed issues`: the unit has to be an entry there, since planning ignores the milestones then; put it under the milestone it belongs to, or a new milestone when that one is `Status: done`. Leave the PRD's `Status:` as it is. Show me the diff, then commit, PR and merge it as Phase 3 steps 2 to 8 of `<nl>/.claude/skills/write-prd/SKILL.md` do, with the commit `docs(prd): add N unit(s) to <title>`.
 
-These go in the PRD only, never in Discovered too: `/nightlight:plan-tasks` picks them up from there. A memory that became a PRD unit is cleared like any other approved one (Phase 3 step 3). A PRD PR that doesn't merge: report its URL and carry on.
+These go in the PRD only, never in Discovered too: `/nightlight:plan-tasks` picks them up from there, once the PRD is finished if it is a draft. A memory that became a PRD unit is cleared like any other approved one (Phase 3 step 3). A PRD PR that doesn't merge: report its URL and carry on.
 
 ## Phase 3: write approved candidates
 

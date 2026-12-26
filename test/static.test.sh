@@ -24,10 +24,14 @@ test_prd_contract() {
   for f in plan-tasks write-prd; do has "$(cat ".claude/skills/$f/SKILL.md")" "$ref" "$f PRD reference"; done
 }
 
-# discover finishes the drafts plan skips, and writes PRD gaps as units.
-test_discover_covers_drafts() {
-  has "$(cat .claude/skills/discover-tasks/SKILL.md)" '.claude/skills/write-prd/SKILL.md` as a revision' "discover finishes drafts through write-prd"
-  has "$(cat .claude/agents/task-scout.md)" '## Draft PRDs' "the scout reports drafts"
+# write-prd finishes the drafts plan skips; discover and plan only point at it.
+test_write_prd_finishes_drafts() {
+  local f
+  has "$(cat .claude/skills/write-prd/SKILL.md)" '## Finishing a draft' "write-prd finishes drafts"
+  for f in plan-tasks discover-tasks; do
+    has "$(cat ".claude/skills/$f/SKILL.md")" '`/nightlight:write-prd` finishes them' "$f points drafts at write-prd"
+  done
+  eq "$(grep -c '## Draft PRDs' .claude/agents/task-scout.md)" 0 "the scout leaves drafts alone"
 }
 
 # Macs ship bash 3.2. CI runs the suite on it; this catches the common slips here.
