@@ -5,7 +5,6 @@
   "packages": {
     ".": {
       "release-type": "simple",
-      "release-as": "1.0.0",
       "package-name": "nightlight",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
